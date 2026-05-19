@@ -3838,69 +3838,94 @@
 
     return (
       <div onClick={()=>onSelect&&onSelect(product)}
-        style={{ background:'var(--surface)', borderRadius:18, overflow:'hidden', boxShadow:inCompare?`0 0 0 2.5px ${TEAL},0 4px 20px rgba(31,159,179,0.18)`:'var(--card-shadow)', transition:'transform 0.22s,box-shadow 0.22s', position:'relative', display:'flex', flexDirection:'column', cursor:onSelect?'pointer':'default', animation:`cardIn 0.4s ease ${animDelay}s backwards` }}
-        onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-6px) scale(1.02)';if(!inCompare)e.currentTarget.style.boxShadow='0 14px 32px rgba(0,0,0,0.14)';}}
-        onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow=inCompare?`0 0 0 2.5px ${TEAL},0 4px 20px rgba(31,159,179,0.18)`:'0 2px 14px rgba(0,0,0,0.07)';}}>
-        {outOfStock ? (
-          <div style={{ position:'absolute', top:10, left:10, zIndex:2, background:'rgba(100,100,100,0.85)', backdropFilter:'blur(4px)', color:'#fff', borderRadius:20, padding:'3px 10px', fontSize:12, fontWeight:800 }}>نفذت الكمية</div>
-        ) : product.discount>0 ? (
-          <div style={{ position:'absolute', top:10, left:10, zIndex:2, background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', borderRadius:20, padding:'3px 10px', fontSize:12, fontWeight:800, display:'flex', alignItems:'center', gap:4, boxShadow:'0 2px 8px rgba(150,203,63,0.4)' }}>
-            <TagIcon size={11} color="#fff"/>-{product.discount}%
-          </div>
-        ) : lowStock ? (
-          <div style={{ position:'absolute', top:10, left:10, zIndex:2, background: veryLow ? '#ef4444' : '#f97316', color:'#fff', borderRadius:20, padding:'3px 10px', fontSize:11, fontWeight:800, animation: veryLow ? 'stockPulse 1s ease-in-out infinite' : 'none', display:'flex', alignItems:'center', gap:3 }}>
-            🔥 آخر {product.stock} قطع!
-          </div>
-        ) : null}
-        {!outOfStock && product.discount>0 && lowStock && (
-          <div style={{ position:'absolute', bottom:7, left:7, zIndex:2, background: veryLow ? '#ef4444' : '#f97316', color:'#fff', borderRadius:20, padding:'3px 10px', fontSize:11, fontWeight:800, animation: veryLow ? 'stockPulse 1s ease-in-out infinite' : 'none', display:'flex', alignItems:'center', gap:3 }}>
-            🔥 آخر {product.stock} قطع!
-          </div>
-        )}
-        {/* أيقونات المنتج — شبكة 2×2 لتوفير المساحة على الصورة */}
-        <div style={{ position:'absolute', top:7, right:7, zIndex:2, display:'grid', gridTemplateColumns:'1fr 1fr', gap:5 }}>
-          {[
-            { key:'fav',     bg:isFav?'#fce4ec':'rgba(255,255,255,0.92)',     icon:<HeartIcon size={15} color={isFav?'#e74c3c':'#bbb'} filled={isFav}/>,      title:'مفضلة',          onClick:e=>{e.stopPropagation();onFav(product.id);} },
-            { key:'cmp',     bg:inCompare?TEAL:'rgba(255,255,255,0.92)',       icon:<ScaleIcon size={14} color={inCompare?'#fff':'#bbb'}/>,                    title:'مقارنة',         onClick:e=>{e.stopPropagation();onCompare(product.id);} },
-            { key:'watch',   bg:isWatched?'#fff8e1':'rgba(255,255,255,0.92)', icon:<BellIcon size={14} color={isWatched?'#f39c12':'#bbb'}/>,                  title:isWatched?'إلغاء تنبيه':'تنبيه السعر', onClick:e=>{e.stopPropagation();onWatch&&onWatch(product);}, hide:!onWatch },
-            { key:'share',   bg:copied?'#e8f5e9':'rgba(255,255,255,0.92)',     icon:copied?<CheckIcon size={14} color={GREEN}/>:<ShareIcon size={13} color="#bbb"/>, title:'مشاركة',    onClick:handleCardShare },
-          ].filter(b=>!b.hide).map(b=>(
-            <button key={b.key} onClick={b.onClick} title={b.title} className="tq-btn-press"
-              style={{ background:b.bg, border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 8px rgba(0,0,0,0.13)', transition:'transform 0.12s, background 0.15s, box-shadow 0.15s' }}
-              onMouseEnter={e=>{e.currentTarget.style.transform='scale(1.15)';e.currentTarget.style.boxShadow='0 4px 12px rgba(0,0,0,0.2)';}} onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow='0 2px 8px rgba(0,0,0,0.13)';}}>
-              {b.icon}
-            </button>
-          ))}
-        </div>
-        <div style={{ position:'relative' }}>
-          <ProductThumb product={product} height={130} iconSize={56}/>
-          {outOfStock && <div style={{ position:'absolute', inset:0, background:'rgba(255,255,255,0.55)', backdropFilter:'grayscale(1)', borderRadius:0, display:'flex', alignItems:'center', justifyContent:'center' }}/>}
+        style={{ background:'var(--surface)', borderRadius:20, overflow:'hidden', boxShadow:inCompare?`0 0 0 2.5px ${TEAL},0 4px 20px rgba(31,159,179,0.18)`:'0 2px 16px rgba(0,0,0,0.08)', transition:'transform 0.22s,box-shadow 0.22s', position:'relative', display:'flex', flexDirection:'column', cursor:onSelect?'pointer':'default', animation:`cardIn 0.4s ease ${animDelay}s backwards` }}
+        onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-4px)';if(!inCompare)e.currentTarget.style.boxShadow='0 12px 32px rgba(0,0,0,0.13)';}}
+        onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow=inCompare?`0 0 0 2.5px ${TEAL},0 4px 20px rgba(31,159,179,0.18)`:'0 2px 16px rgba(0,0,0,0.08)';}}>
+
+        {/* ── صورة المنتج ── */}
+        <div style={{ position:'relative', overflow:'hidden' }}>
+          <ProductThumb product={product} height={175} iconSize={64}/>
+          {outOfStock && <div style={{ position:'absolute', inset:0, background:'rgba(255,255,255,0.55)', backdropFilter:'grayscale(1)' }}/>}
+
+          {/* أيقونة المفضلة — أعلى يمين الصورة */}
+          <button onClick={e=>{e.stopPropagation();onFav(product.id);}} title="مفضلة" className="tq-btn-press"
+            style={{ position:'absolute', top:10, right:10, zIndex:2, background:isFav?'#fce4ec':'rgba(255,255,255,0.96)', border:'none', borderRadius:'50%', width:36, height:36, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 10px rgba(0,0,0,0.10)', transition:'transform 0.15s, background 0.15s' }}
+            onMouseEnter={e=>e.currentTarget.style.transform='scale(1.12)'} onMouseLeave={e=>e.currentTarget.style.transform=''}>
+            <HeartIcon size={17} color={isFav?'#e74c3c':'#7b8794'} filled={isFav}/>
+          </button>
+
+          {/* بادج الخصم / نفاد المخزون — أعلى يسار الصورة */}
+          {outOfStock ? (
+            <div style={{ position:'absolute', top:10, left:10, zIndex:2, background:'rgba(80,80,80,0.88)', backdropFilter:'blur(4px)', color:'#fff', borderRadius:8, padding:'5px 12px', fontSize:12, fontWeight:800 }}>نفذت الكمية</div>
+          ) : product.discount>0 ? (
+            <div style={{ position:'absolute', top:10, left:10, zIndex:2, background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', borderRadius:8, padding:'5px 14px', fontSize:13, fontWeight:800, boxShadow:'0 2px 10px rgba(150,203,63,0.4)' }}>
+              {product.discount}% OFF
+            </div>
+          ) : lowStock ? (
+            <div style={{ position:'absolute', top:10, left:10, zIndex:2, background: veryLow ? '#ef4444' : '#f97316', color:'#fff', borderRadius:8, padding:'5px 12px', fontSize:11, fontWeight:800, animation: veryLow ? 'stockPulse 1s ease-in-out infinite' : 'none' }}>
+              🔥 آخر {product.stock} قطع!
+            </div>
+          ) : null}
+
+          {/* بادج الكمية المنخفضة مع الخصم */}
+          {!outOfStock && product.discount>0 && lowStock && (
+            <div style={{ position:'absolute', bottom:10, left:10, zIndex:2, background: veryLow ? '#ef4444' : '#f97316', color:'#fff', borderRadius:8, padding:'4px 10px', fontSize:11, fontWeight:800, animation: veryLow ? 'stockPulse 1s ease-in-out infinite' : 'none' }}>
+              🔥 آخر {product.stock} قطع!
+            </div>
+          )}
+
+          {/* لابل المنتج */}
           {product.label && !outOfStock && window.PRODUCT_LABELS && (() => {
             const lbl = window.PRODUCT_LABELS.find(l => l.id === product.label);
             if (!lbl || !lbl.id) return null;
-            return <div style={{ position:'absolute', bottom:7, left:7, background:lbl.bg, color:lbl.color, borderRadius:20, padding:'2px 9px', fontSize:11, fontWeight:800, boxShadow:'0 1px 5px rgba(0,0,0,0.12)' }}>{lbl.emoji} {lbl.label}</div>;
+            return <div style={{ position:'absolute', bottom:10, right:10, background:lbl.bg, color:lbl.color, borderRadius:8, padding:'3px 10px', fontSize:11, fontWeight:800, boxShadow:'0 1px 6px rgba(0,0,0,0.12)' }}>{lbl.emoji} {lbl.label}</div>;
           })()}
         </div>
-        <div style={{ padding:'14px 14px 13px', flex:1, display:'flex', flexDirection:'column', gap:6 }}>
-          <div style={{ fontWeight:700, fontSize:15, color:outOfStock?'#aaa':'var(--text)', lineHeight:1.3 }}>
+
+        {/* ── معلومات المنتج ── */}
+        <div style={{ padding:'14px 14px 12px', flex:1, display:'flex', flexDirection:'column', gap:6 }}>
+          {/* اسم المنتج */}
+          <div style={{ fontWeight:800, fontSize:15, color:outOfStock?'#aaa':'var(--text)', lineHeight:1.4, minHeight:21 }}>
             {product.name}
-            {isNew && !product.label && !outOfStock && <span style={{ marginRight:5, background:TEAL, color:'#fff', borderRadius:6, padding:'1px 6px', fontSize:10, fontWeight:800, verticalAlign:'middle' }}>جديد</span>}
+            {isNew && !product.label && !outOfStock && <span style={{ marginRight:6, background:TEAL, color:'#fff', borderRadius:6, padding:'2px 7px', fontSize:10, fontWeight:800, verticalAlign:'middle' }}>جديد</span>}
           </div>
-          <div style={{ fontSize:12, color:'#bbb' }}>{product.desc}</div>
+
+          {/* التقييم */}
           {!outOfStock && rating&&rating.count>0 && <StarRating avg={rating.avg} count={rating.count} small/>}
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:4 }}>
-            <div style={{ display:'flex', flexDirection:'column' }}>
-              <span style={{ fontWeight:900, fontSize:18, color:outOfStock?'#bbb':GREEN }}>{fmt(finalPrice)}</span>
-              {!outOfStock && product.discount>0 && <span style={{ fontSize:12, color:'#bbb', textDecoration:'line-through' }}>{fmt(product.price)}</span>}
+
+          {/* السعر + أيقونات الأكشن */}
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:2 }}>
+            {/* السعر */}
+            <div style={{ display:'flex', alignItems:'baseline', gap:6, flexWrap:'wrap' }}>
+              {!outOfStock && product.discount>0 && <span style={{ fontSize:13, color:'#bbb', textDecoration:'line-through', fontWeight:500 }}>{fmt(product.price)}</span>}
+              <span style={{ fontWeight:900, fontSize:19, color:outOfStock?'#bbb':product.discount>0?'#e53935':GREEN }}>{fmt(finalPrice)}</span>
             </div>
-            {outOfStock ? (
-              <button disabled style={{ background:'#eeeeee', color:'#aaa', border:'none', borderRadius:11, padding:'8px 14px', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700, cursor:'not-allowed', whiteSpace:'nowrap' }}>نفذ المخزون</button>
-            ) : (
-              <button onClick={handleAdd} className="tq-btn-press" style={{ background:added?'linear-gradient(135deg,#27ae60,#1e9152)':'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', border:'none', borderRadius:11, padding:'9px 18px', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', transition:'all 0.2s', whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:5, boxShadow:added?'0 3px 10px rgba(39,174,96,0.4)':'0 3px 10px rgba(150,203,63,0.35)', minHeight:38 }}>
-                {added ? <><CheckIcon size={14} color="#fff"/> أُضيف</> : inCart>0 ? <><PlusIcon size={14} color="#fff"/> ({inCart})</> : <><PlusIcon size={14} color="#fff"/> أضف</>}
-              </button>
-            )}
+            {/* أزرار الأكشن */}
+            <div style={{ display:'flex', alignItems:'center', gap:4 }}>
+              {[
+                { key:'cmp', icon:<ScaleIcon size={15} color={inCompare?TEAL:'#8b8fa3'}/>, label:'قارن', onClick:e=>{e.stopPropagation();onCompare(product.id);} },
+                { key:'share', icon:copied?<CheckIcon size={15} color={GREEN}/>:<ShareIcon size={14} color="#8b8fa3"/>, label:copied?'تم':'شارك', onClick:handleCardShare },
+                { key:'watch', icon:<BellIcon size={15} color={isWatched?'#f39c12':'#8b8fa3'}/>, label:isWatched?'تنبيه':'تنبيه', onClick:e=>{e.stopPropagation();onWatch&&onWatch(product);}, hide:!onWatch },
+              ].filter(b=>!b.hide).map(b=>(
+                <button key={b.key} onClick={b.onClick} title={b.label} className="tq-btn-press"
+                  style={{ background:'none', border:'1px solid var(--border, #e8e8e8)', borderRadius:10, width:38, height:38, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:1, transition:'all 0.15s', padding:0 }}
+                  onMouseEnter={e=>{e.currentTarget.style.borderColor=TEAL;e.currentTarget.style.background='rgba(8,166,203,0.05)';}}
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor='';e.currentTarget.style.background='none';}}>
+                  {b.icon}
+                  <span style={{ fontSize:8, color:'#8b8fa3', fontWeight:600, lineHeight:1, fontFamily:'Almarai,sans-serif' }}>{b.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* زر أضف للسلة — عرض كامل */}
+          {outOfStock ? (
+            <button disabled style={{ width:'100%', background:'#f0f0f0', color:'#aaa', border:'none', borderRadius:12, padding:'11px', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:700, cursor:'not-allowed', marginTop:4 }}>نفذ المخزون</button>
+          ) : (
+            <button onClick={handleAdd} className="tq-btn-press" style={{ width:'100%', background:added?'linear-gradient(135deg,#27ae60,#1e9152)':`linear-gradient(135deg,${TEAL},#0891b2)`, color:'#fff', border:'none', borderRadius:12, padding:'11px', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:800, cursor:'pointer', transition:'all 0.2s', display:'flex', alignItems:'center', justifyContent:'center', gap:7, boxShadow:added?'0 4px 14px rgba(39,174,96,0.3)':`0 4px 14px rgba(8,166,203,0.25)`, marginTop:4, minHeight:44 }}>
+              {added ? <><CheckIcon size={15} color="#fff"/> تمت الإضافة</> : inCart>0 ? <><CartIcon size={15} color="#fff"/> في السلة ({inCart})</> : <><CartIcon size={15} color="#fff"/> أضف للسلة</>}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -5517,15 +5542,18 @@
           {productsLoading && products.length === 0 ? (
             <div style={{ display:'grid', gridTemplateColumns:winW<=480?'repeat(2,1fr)':'repeat(auto-fill,minmax(210px,1fr))', gap:winW<=480?12:20 }}>
               {[1,2,3,4,5,6].map(i=>(
-                <div key={i} style={{ background:'var(--surface)', borderRadius:18, overflow:'hidden', boxShadow:'var(--card-shadow)' }}>
-                  <div className="tq-skeleton" style={{ height:130, borderRadius:0 }}/>
-                  <div style={{ padding:'14px 14px 16px', display:'flex', flexDirection:'column', gap:10 }}>
+                <div key={i} style={{ background:'var(--surface)', borderRadius:20, overflow:'hidden', boxShadow:'0 2px 16px rgba(0,0,0,0.08)' }}>
+                  <div className="tq-skeleton" style={{ height:175, borderRadius:0 }}/>
+                  <div style={{ padding:'14px 14px 12px', display:'flex', flexDirection:'column', gap:10 }}>
                     <div className="tq-skeleton" style={{ height:16, width:'70%' }}/>
-                    <div className="tq-skeleton" style={{ height:12, width:'90%' }}/>
-                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:4 }}>
-                      <div className="tq-skeleton" style={{ height:22, width:60 }}/>
-                      <div className="tq-skeleton" style={{ height:36, width:70, borderRadius:11 }}/>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                      <div className="tq-skeleton" style={{ height:22, width:70 }}/>
+                      <div style={{ display:'flex', gap:4 }}>
+                        <div className="tq-skeleton" style={{ height:38, width:38, borderRadius:10 }}/>
+                        <div className="tq-skeleton" style={{ height:38, width:38, borderRadius:10 }}/>
+                      </div>
                     </div>
+                    <div className="tq-skeleton" style={{ height:44, width:'100%', borderRadius:12 }}/>
                   </div>
                 </div>
               ))}
