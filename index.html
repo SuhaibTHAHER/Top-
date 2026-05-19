@@ -1362,9 +1362,10 @@
   }
 
   function ProductFormModal({ initial, onSave, onCancel }) {
+    const existingExtras = initial ? (lsGet('tq_product_images', {})[initial.id] || []) : [];
     const [form, setForm] = useStateAdmin(initial
-      ? { name:initial.name, category:initial.category, price:String(initial.price), discount:String(initial.discount), desc:initial.desc, stock:String(initial.stock), image:initial.image||null, label:initial.label||'' }
-      : EMPTY_FORM
+      ? { name:initial.name, category:initial.category, price:String(initial.price), discount:String(initial.discount), desc:initial.desc, stock:String(initial.stock), image:initial.image||null, label:initial.label||'', extraImages:existingExtras }
+      : { ...EMPTY_FORM, extraImages:[] }
     );
     const set = (k,v) => setForm(f=>({...f,[k]:v}));
     const inputStyle = { width:'100%', padding:'9px 13px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:14, color:D, outline:'none', transition:'border-color 0.2s', background:'#fff' };
@@ -1431,6 +1432,39 @@
                 ))}
               </div>
             </div>
+            {/* ── صور إضافية ── */}
+            <div>
+              <label style={labelStyle}>📸 صور إضافية ({(form.extraImages||[]).length}/5)</label>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:8 }}>
+                {(form.extraImages||[]).map((img, idx) => (
+                  <div key={idx} style={{ width:70, height:70, borderRadius:10, overflow:'hidden', position:'relative', border:'2px solid #e0e0e0' }}>
+                    <img src={img} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
+                    <button onClick={()=>set('extraImages',(form.extraImages||[]).filter((_,i)=>i!==idx))} style={{ position:'absolute', top:2, right:2, background:'rgba(0,0,0,0.6)', border:'none', borderRadius:'50%', width:20, height:20, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 }}>
+                      <XIcon size={10} color="#fff"/>
+                    </button>
+                  </div>
+                ))}
+                {(form.extraImages||[]).length < 5 && (
+                  <label style={{ width:70, height:70, borderRadius:10, border:'2px dashed #ccc', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', cursor:'pointer', background:'#fafafa', gap:2, transition:'all 0.15s' }}
+                    onMouseEnter={e=>e.currentTarget.style.borderColor=G} onMouseLeave={e=>e.currentTarget.style.borderColor='#ccc'}>
+                    <PlusIcon size={18} color="#bbb"/>
+                    <span style={{ fontSize:9, color:'#bbb', fontWeight:600 }}>إضافة</span>
+                    <input type="file" accept="image/*" style={{ display:'none' }} onChange={async(e)=>{
+                      const file=e.target.files[0]; if(!file) return;
+                      if(file.size>5*1024*1024){alert('الحد الأقصى 5MB');return;}
+                      const ext=file.name.split('.').pop();
+                      const path=`extra_${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+                      const {error}=await window._sb.storage.from('product-images').upload(path,file,{cacheControl:'3600',upsert:false});
+                      if(error){alert('خطأ في الرفع: '+error.message);return;}
+                      const {data:urlData}=window._sb.storage.from('product-images').getPublicUrl(path);
+                      set('extraImages',[...(form.extraImages||[]),urlData.publicUrl]);
+                      e.target.value='';
+                    }}/>
+                  </label>
+                )}
+              </div>
+              <div style={{ fontSize:11, color:'#aaa' }}>يمكنك إضافة حتى 5 صور إضافية للمنتج. الصورة الرئيسية أعلاه.</div>
+            </div>
             <div style={{ display:'flex', gap:10, marginTop:4 }}>
               <button onClick={onCancel} style={{ flex:1, padding:'11px', background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:12, fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:700, cursor:'pointer', color:'var(--text2)' }}>إلغاء</button>
               <button onClick={handleSave} disabled={!valid||saving} style={{ flex:2, padding:'11px', background:(valid&&!saving)?G:'#94a3b8', border:'none', borderRadius:12, fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:700, cursor:(valid&&!saving)?'pointer':'not-allowed', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
@@ -1478,6 +1512,8 @@
     const [lbl,   setLbl]   = useStateAdmin('');
     const [minOrd, setMinOrd] = useStateAdmin('');
     const [saving, setSaving] = useStateAdmin(false);
+    const [editKey, setEditKey] = useStateAdmin(null);
+    const [editForm, setEditForm] = useStateAdmin({});
     const add = async () => {
       const c = code.trim().toUpperCase();
       if (!c || !val || isNaN(val)) { showToast('أكمل الحقول المطلوبة', '#e74c3c'); return; }
@@ -1508,6 +1544,18 @@
       setCoupons(prev=>{const n={...prev};delete n[c];return n;});
       showToast('تم حذف الكوبون','#e74c3c');
     };
+    const startEdit = (c, cp) => { setEditKey(c); setEditForm({ isPercent:cp.isPercent, value:String(cp.value), minOrder:String(cp.minOrder||0), label:cp.label||'' }); };
+    const saveEdit = async (c, cp) => {
+      if (!editForm.value) return;
+      const updates = { discount_value: Number(editForm.value), is_percent: editForm.isPercent, min_order: Number(editForm.minOrder)||0 };
+      if (cp.id) {
+        const { error } = await window._sb.from('coupons').update(updates).eq('id', cp.id);
+        if (error) { showToast('❌ خطأ: '+error.message,'#e74c3c'); return; }
+      }
+      setCoupons(prev=>({...prev,[c]:{...prev[c], isPercent:editForm.isPercent, value:Number(editForm.value), minOrder:Number(editForm.minOrder)||0, label:editForm.label||`خصم ${editForm.value}${editForm.isPercent?'%':'₪'}`}}));
+      setEditKey(null);
+      showToast('✅ تم تعديل الكوبون');
+    };
     const inp = (v, s, ph, extra={}) => (
       <input value={v} onChange={e=>s(e.target.value)} placeholder={ph}
         style={{ padding:'10px 13px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D, outline:'none', ...extra }}
@@ -1537,17 +1585,42 @@
           {Object.keys(coupons).length===0 && <p style={{ color:'#aaa', fontSize:14, textAlign:'center', padding:'20px 0' }}>لا توجد كوبونات — أضف واحداً!</p>}
           <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
             {Object.entries(coupons).map(([c,cp])=>(
-              <div key={c} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:'var(--surface2)', borderRadius:12, padding:'12px 18px', border:'1.5px dashed var(--border)' }}>
-                <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-                  <span style={{ background:G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1 }}>{c}</span>
-                  <div>
-                    <div style={{ fontWeight:700, fontSize:14, color:D }}>{cp.label}</div>
-                    <div style={{ fontSize:12, color:'#aaa' }}>{cp.isPercent?`${cp.value}% خصم`:`₪${cp.value} خصم ثابت`}{cp.minOrder>0?` · حد أدنى ₪${cp.minOrder}`:''}</div>
+              <div key={c} style={{ background:'var(--surface2)', borderRadius:12, padding:'12px 18px', border:'1.5px dashed var(--border)' }}>
+                {editKey===c ? (
+                  <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'flex-end' }}>
+                    <span style={{ background:G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1, alignSelf:'center' }}>{c}</span>
+                    <select value={editForm.isPercent?'percent':'fixed'} onChange={e=>setEditForm(f=>({...f,isPercent:e.target.value==='percent'}))} style={{ padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}>
+                      <option value="percent">نسبة %</option>
+                      <option value="fixed">ثابت ₪</option>
+                    </select>
+                    <input value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} placeholder="القيمة" style={{ width:80, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <input value={editForm.minOrder} onChange={e=>setEditForm(f=>({...f,minOrder:e.target.value}))} placeholder="حد أدنى" style={{ width:80, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <button onClick={()=>saveEdit(c,cp)} style={{ background:G, color:'#fff', border:'none', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>حفظ</button>
+                    <button onClick={()=>setEditKey(null)} style={{ background:'#f5f5f5', color:'#888', border:'1px solid #e0e0e0', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>إلغاء</button>
                   </div>
-                </div>
-                <button onClick={()=>deleteCoupon(c,cp)} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:'#e74c3c', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>
-                  <TrashIcon size={14} color="#e74c3c"/> حذف
-                </button>
+                ) : (
+                  <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+                    <div style={{ display:'flex', alignItems:'center', gap:14 }}>
+                      <span style={{ background:G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1 }}>{c}</span>
+                      <div>
+                        <div style={{ fontWeight:700, fontSize:14, color:D }}>{cp.label}{cp.targetUser?` · 🎯 ${cp.targetUser}`:''}</div>
+                        <div style={{ fontSize:12, color:'#aaa' }}>
+                          {cp.isPercent?`${cp.value}% خصم`:`₪${cp.value} خصم ثابت`}
+                          {cp.minOrder>0?` · حد أدنى ₪${cp.minOrder}`:''}
+                          {cp.usedCount>0?` · استُخدم ${cp.usedCount} مرة`:''}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display:'flex', gap:6 }}>
+                      <button onClick={()=>startEdit(c,cp)} style={{ background:T+'18', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:T, fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>
+                        <PencilIcon size={13} color={T}/> تعديل
+                      </button>
+                      <button onClick={()=>deleteCoupon(c,cp)} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:'#e74c3c', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>
+                        <TrashIcon size={13} color="#e74c3c"/> حذف
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -1576,26 +1649,40 @@
 
     const showToast = (msg, color=G) => { setToast({msg,color}); setTimeout(()=>setToast(null),3000); };
     const handleAddProduct = async (form) => {
-      const { data: np, error } = await window._sb.from('products').insert({
+      const insertData = {
         name: form.name, category: form.category, price: form.price,
         discount: form.discount||0, description: form.desc||'',
         stock: form.stock||0, image_url: form.image||null,
-        featured: false, flash_deal: false,
-      }).select().single();
+        label: form.label||null, featured: false, flash_deal: false,
+      };
+      const { data: np, error } = await window._sb.from('products').insert(insertData).select().single();
       if (error) { showToast('❌ خطأ في إضافة المنتج: ' + error.message, '#e74c3c'); return; }
-      // Realtime will auto-sync the new product to all users
+      // حفظ الصور الإضافية في localStorage
+      if (form.extraImages && form.extraImages.length > 0) {
+        const allImgs = lsGet('tq_product_images', {});
+        allImgs[np.id] = form.extraImages;
+        lsSet('tq_product_images', allImgs);
+      }
       setShowAdd(false);
       showToast('✅ تم إضافة المنتج بنجاح');
       sendBroadcast(`🆕 منتج جديد وصل: ${form.name} — ₪${Number(form.price).toFixed(2)}`);
     };
     const handleEditProduct = async (form) => {
-      const { error } = await window._sb.from('products').update({
+      const updateData = {
         name: form.name, category: form.category, price: form.price,
         discount: form.discount||0, description: form.desc||'',
         stock: form.stock||0, image_url: form.image||null,
-      }).eq('id', editProduct.id);
+        label: form.label||null,
+      };
+      const { error } = await window._sb.from('products').update(updateData).eq('id', editProduct.id);
       if (error) { showToast('❌ خطأ في تعديل المنتج: ' + error.message, '#e74c3c'); return; }
-      // Realtime will auto-sync the updated product to all users
+      // تحديث الصور الإضافية
+      if (form.extraImages !== undefined) {
+        const allImgs = lsGet('tq_product_images', {});
+        if (form.extraImages.length > 0) allImgs[editProduct.id] = form.extraImages;
+        else delete allImgs[editProduct.id];
+        lsSet('tq_product_images', allImgs);
+      }
       setEditProduct(null);
       showToast('✅ تم تعديل المنتج بنجاح');
     };
@@ -1654,7 +1741,9 @@
       { id:'dashboard', label:'لوحة التحكم', icon:<BarChartIcon    size={18}/> },
       { id:'products',  label:'المنتجات',    icon:<PackageIcon     size={18}/> },
       { id:'orders',    label:'الطلبات',     icon:<ShoppingBagIcon size={18}/> },
+      { id:'offers',    label:'العروض',      icon:<TagIcon         size={18}/> },
       { id:'coupons',   label:'الكوبونات',   icon:<PercentIcon     size={18}/> },
+      { id:'loyalty',   label:'النقاط',      icon:<StarIcon        size={18}/> },
       { id:'settings',  label:'الإعدادات',   icon:<SettingsIcon    size={18}/> },
     ];
 
@@ -1770,7 +1859,7 @@
                     {products.filter(p=>p.stock<15).map(p=>(
                       <div key={p.id} style={{ display:'flex', alignItems:'center', gap:6, background:'#fff', borderRadius:20, padding:'4px 6px 4px 12px', border:'1px solid #ffcc80' }}>
                         <span style={{ fontSize:13, fontWeight:600, color:'#e67e22' }}>{p.name} ({p.stock})</span>
-                        <button onClick={()=>{ setProducts(prev=>prev.map(x=>x.id===p.id?{...x,stock:x.stock+20}:x)); showToast(`${p.name}: +20 وحدة`); }} style={{ background:'#e67e22', border:'none', borderRadius:14, padding:'3px 9px', cursor:'pointer', color:'#fff', fontSize:12, fontWeight:700 }}>+20</button>
+                        <button onClick={async()=>{ const newStock=p.stock+20; await window._sb.from('products').update({stock:newStock}).eq('id',p.id); setProducts(prev=>prev.map(x=>x.id===p.id?{...x,stock:newStock}:x)); showToast(`${p.name}: +20 وحدة`); }} style={{ background:'#e67e22', border:'none', borderRadius:14, padding:'3px 9px', cursor:'pointer', color:'#fff', fontSize:12, fontWeight:700 }}>+20</button>
                       </div>
                     ))}
                   </div>
@@ -1873,6 +1962,333 @@
           )}
 
           {tab==='coupons' && <CouponsTab coupons={coupons||{}} setCoupons={setCoupons} showToast={showToast}/>}
+
+          {/* ═══ تاب العروض ═══ */}
+          {tab==='offers' && (
+            <div>
+              <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><TagIcon size={22} color={D}/> إدارة العروض</h1>
+
+              {/* ── عروض الفلاش (24 ساعة) ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>⚡ عروض الفلاش</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>فعّل عروض محدودة الوقت على أي منتج. حدد المدة بالساعات وسيظهر عدّاد تنازلي للعميل.</div>
+                <div style={{ display:'flex', gap:10, marginBottom:16, alignItems:'flex-end', flexWrap:'wrap' }}>
+                  <div style={{ flex:1, minWidth:180 }}>
+                    <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:6 }}>المنتج</label>
+                    <select id="flash-prod-select" style={{ width:'100%', padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D }}>
+                      <option value="">— اختر منتجاً —</option>
+                      {products.filter(p=>!p.flashDeal).map(p=><option key={p.id} value={p.id}>{p.name} · ₪{p.price} {p.discount>0?`(-${p.discount}%)`:''}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ width:120 }}>
+                    <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:6 }}>المدة (ساعات)</label>
+                    <input id="flash-hours-input" type="number" min="1" max="72" defaultValue="24" style={{ width:'100%', padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D }}/>
+                  </div>
+                  <div style={{ width:100 }}>
+                    <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:6 }}>خصم إضافي %</label>
+                    <input id="flash-disc-input" type="number" min="0" max="90" defaultValue="0" style={{ width:'100%', padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D }}/>
+                  </div>
+                  <button onClick={async()=>{
+                    const sel=document.getElementById('flash-prod-select'); const hrs=document.getElementById('flash-hours-input'); const disc=document.getElementById('flash-disc-input');
+                    const pid=Number(sel.value); if(!pid){showToast('اختر منتجاً','#e74c3c');return;}
+                    const h=Number(hrs.value)||24; const endsAt=new Date(Date.now()+h*3600*1000).toISOString();
+                    const extraDisc=Number(disc.value)||0;
+                    const updates={flash_deal:true, flash_ends_at:endsAt};
+                    if(extraDisc>0){ const p=products.find(x=>x.id===pid); updates.discount=Math.min((p.discount||0)+extraDisc,90); }
+                    await window._sb.from('products').update(updates).eq('id',pid);
+                    setProducts(prev=>prev.map(p=>p.id===pid?{...p,flashDeal:true,flashEndsAt:endsAt,discount:updates.discount!==undefined?updates.discount:p.discount}:p));
+                    const pName=products.find(p=>p.id===pid)?.name;
+                    showToast(`⚡ تم تفعيل عرض فلاش ${h} ساعة لـ ${pName}`);
+                    sendBroadcast(`⚡ عرض فلاش! ${pName} — عرض محدود لمدة ${h} ساعة فقط!`);
+                    sel.value='';
+                  }} style={{ background:'#e74c3c', color:'#fff', border:'none', borderRadius:10, padding:'10px 20px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:700, whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:6, height:42 }}>
+                    ⚡ تفعيل
+                  </button>
+                </div>
+                {/* العروض النشطة */}
+                {products.filter(p=>p.flashDeal).length>0 ? (
+                  <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                    <h3 style={{ fontSize:14, fontWeight:700, color:'#e74c3c', marginBottom:4 }}>العروض النشطة ({products.filter(p=>p.flashDeal).length})</h3>
+                    {products.filter(p=>p.flashDeal).map(p=>{
+                      const remaining=p.flashEndsAt?Math.max(0,new Date(p.flashEndsAt)-Date.now()):0;
+                      const hrs=Math.floor(remaining/3600000); const mins=Math.floor((remaining%3600000)/60000);
+                      const expired=remaining<=0;
+                      return (
+                        <div key={p.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:expired?'#fce4ec':'#fff3e0', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${expired?'#ef9a9a':'#ffe0b2'}` }}>
+                          <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                            <span style={{ fontSize:22 }}>⚡</span>
+                            <div>
+                              <div style={{ fontWeight:700, fontSize:14, color:D }}>{p.name}</div>
+                              <div style={{ fontSize:12, color:expired?'#e74c3c':'#e67e22', fontWeight:600 }}>
+                                {expired?'انتهى العرض':`متبقي ${hrs} ساعة و ${mins} دقيقة`}
+                                {p.discount>0&&` · خصم ${p.discount}%`}
+                              </div>
+                            </div>
+                          </div>
+                          <button onClick={async()=>{
+                            await window._sb.from('products').update({flash_deal:false,flash_ends_at:null}).eq('id',p.id);
+                            setProducts(prev=>prev.map(x=>x.id===p.id?{...x,flashDeal:false,flashEndsAt:null}:x));
+                            showToast(`تم إلغاء عرض الفلاش لـ ${p.name}`,'#e74c3c');
+                          }} style={{ background:'#e74c3c', color:'#fff', border:'none', borderRadius:8, padding:'7px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>إلغاء</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : <div style={{ textAlign:'center', padding:'20px', color:'#bbb', fontSize:14 }}>لا توجد عروض فلاش نشطة</div>}
+              </div>
+
+              {/* ── عروض الكميات ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>📦 عروض الكميات</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "اشتري X واحصل على خصم" للتصنيفات.</div>
+                {(()=>{
+                  const bulkDeals = lsGet('tq_bulk_deals', [
+                    { id:1, emoji:'🥬', cat:'produce',   minQty:3, title:'اشترِ 3 خضار وفّر 10%',  discPct:10, color:'#96cb3f' },
+                    { id:2, emoji:'🍿', cat:'snacks',    minQty:2, title:'مسليَّان بسعر واحد + خصم', discPct:50, color:'#ffa726' },
+                    { id:3, emoji:'🥤', cat:'beverages', minQty:4, title:'4 مشروبات بسعر 3',       discPct:25, color:'#42a5f5' },
+                  ]);
+                  const saveBulk = (deals) => lsSet('tq_bulk_deals', deals);
+                  return (
+                    <div>
+                      <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:16 }}>
+                        {bulkDeals.map(d=>(
+                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.color+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.color}30` }}>
+                            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                              <span style={{ fontSize:22 }}>{d.emoji}</span>
+                              <div>
+                                <div style={{ fontWeight:700, fontSize:14, color:D }}>{d.title}</div>
+                                <div style={{ fontSize:12, color:'#888' }}>التصنيف: {window.CATEGORIES.find(c=>c.id===d.cat)?.name||d.cat} · الحد الأدنى: {d.minQty} قطع · خصم: {d.discPct}%</div>
+                              </div>
+                            </div>
+                            <button onClick={()=>{ const updated=bulkDeals.filter(x=>x.id!==d.id); saveBulk(updated); showToast('تم حذف العرض','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer' }}><TrashIcon size={14} color="#e74c3c"/></button>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ background:'var(--surface2)', borderRadius:12, padding:16 }}>
+                        <h3 style={{ fontSize:14, fontWeight:700, color:D, marginBottom:12 }}>إضافة عرض كميات جديد</h3>
+                        <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>التصنيف</label>
+                            <select id="bulk-cat" style={{ padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}>
+                              {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>الحد الأدنى</label>
+                            <input id="bulk-qty" type="number" min="2" defaultValue="3" style={{ width:70, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نسبة الخصم %</label>
+                            <input id="bulk-disc" type="number" min="1" max="90" defaultValue="10" style={{ width:70, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                          </div>
+                          <div style={{ flex:1, minWidth:140 }}>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>عنوان العرض</label>
+                            <input id="bulk-title" placeholder="مثال: اشتري 3 وفّر 10%" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                          </div>
+                          <button onClick={()=>{
+                            const cat=document.getElementById('bulk-cat').value;
+                            const qty=Number(document.getElementById('bulk-qty').value)||3;
+                            const disc=Number(document.getElementById('bulk-disc').value)||10;
+                            const title=document.getElementById('bulk-title').value.trim();
+                            if(!title){showToast('أدخل عنوان العرض','#e74c3c');return;}
+                            const catInfo=window.CATEGORIES.find(c=>c.id===cat);
+                            const emojis={produce:'🥬',dairy:'🥛',snacks:'🍿',beverages:'🥤',bakery:'🍞',meat:'🍗',grains:'🌾'};
+                            const colors={produce:'#96cb3f',dairy:'#7cb342',snacks:'#ffa726',beverages:'#42a5f5',bakery:'#ff8f00',meat:'#ef5350',grains:'#8d6e63'};
+                            const newDeal={id:Date.now(),emoji:emojis[cat]||'📦',cat,minQty:qty,title,discPct:disc,color:colors[cat]||G};
+                            const updated=[...bulkDeals,newDeal];
+                            saveBulk(updated);
+                            showToast('✅ تم إضافة عرض الكمية');
+                            document.getElementById('bulk-title').value='';
+                            setTab('offers');
+                          }} style={{ background:G, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                            <PlusIcon size={14} color="#fff"/> إضافة
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* ── عروض خاصة لأشخاص ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)' }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🎯 عروض مستهدفة</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أرسل كوبونات خاصة لمستخدمين محددين عبر إشعار مباشر.</div>
+                {(()=>{
+                  const targetedOffers = lsGet('tq_targeted_offers', []);
+                  const saveOffers = (o) => lsSet('tq_targeted_offers', o);
+                  return (
+                    <div>
+                      <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end', marginBottom:16 }}>
+                        <div style={{ flex:1, minWidth:160 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>اسم/معرّف المستخدم</label>
+                          <input id="target-user" placeholder="البريد أو الاسم" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>
+                        <div style={{ width:130 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>كود الخصم</label>
+                          <input id="target-code" placeholder="VIP20" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, textTransform:'uppercase' }}/>
+                        </div>
+                        <div style={{ width:100 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>قيمة الخصم %</label>
+                          <input id="target-disc" type="number" min="1" max="90" defaultValue="20" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>
+                        <div style={{ width:100 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نقاط إضافية</label>
+                          <input id="target-points" type="number" min="0" defaultValue="0" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>
+                        <button onClick={async()=>{
+                          const user=document.getElementById('target-user').value.trim();
+                          const code=document.getElementById('target-code').value.trim().toUpperCase();
+                          const disc=Number(document.getElementById('target-disc').value)||20;
+                          const pts=Number(document.getElementById('target-points').value)||0;
+                          if(!user||!code){showToast('أكمل بيانات المستخدم والكود','#e74c3c');return;}
+                          // إضافة الكوبون
+                          const couponData={ code, discount_value:disc, is_percent:true, min_order:0 };
+                          const {data:newCp,error}=await window._sb.from('coupons').insert(couponData).select().single();
+                          if(error){showToast('❌ خطأ: '+error.message,'#e74c3c');return;}
+                          setCoupons(prev=>({...prev,[code]:{isPercent:true,value:disc,label:`عرض خاص لـ ${user}`,minOrder:0,id:newCp.id,usedCount:0,targetUser:user}}));
+                          const offer={id:Date.now(),user,code,disc,pts,date:new Date().toISOString()};
+                          const updated=[...targetedOffers,offer];
+                          saveOffers(updated);
+                          if(pts>0) sendBroadcast(`🎁 مبروك ${user}! حصلت على ${pts} نقطة إضافية + كوبون ${code} بخصم ${disc}%`);
+                          else sendBroadcast(`🎁 عرض خاص لـ ${user}! استخدم كوبون ${code} واحصل على خصم ${disc}%`);
+                          showToast(`✅ تم إنشاء عرض خاص لـ ${user}`);
+                          document.getElementById('target-user').value='';
+                          document.getElementById('target-code').value='';
+                        }} style={{ background:T, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                          🎯 إنشاء عرض
+                        </button>
+                      </div>
+                      {targetedOffers.length>0 && (
+                        <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                          <h3 style={{ fontSize:14, fontWeight:700, color:D }}>العروض المرسلة ({targetedOffers.length})</h3>
+                          {targetedOffers.slice(-10).reverse().map(o=>(
+                            <div key={o.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:T+'08', borderRadius:10, padding:'10px 14px', border:`1px solid ${T}20` }}>
+                              <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                                <span style={{ fontSize:16 }}>🎯</span>
+                                <div>
+                                  <div style={{ fontSize:13, fontWeight:700, color:D }}>{o.user} — كود: <span style={{ color:G, letterSpacing:1 }}>{o.code}</span></div>
+                                  <div style={{ fontSize:11, color:'#888' }}>خصم {o.disc}%{o.pts>0?` + ${o.pts} نقطة`:''} · {new Date(o.date).toLocaleDateString('ar')}</div>
+                                </div>
+                              </div>
+                              <button onClick={()=>{ saveOffers(targetedOffers.filter(x=>x.id!==o.id)); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:6, padding:'5px 10px', cursor:'pointer' }}><TrashIcon size={12} color="#e74c3c"/></button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* ═══ تاب النقاط ═══ */}
+          {tab==='loyalty' && (
+            <div>
+              <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><StarIcon size={22} color={D}/> نظام النقاط والولاء</h1>
+
+              {/* إعدادات النقاط */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>⚙️ إعدادات النقاط</h2>
+                {(()=>{
+                  const config = lsGet('tq_loyalty_config', { enabled:true, shekelPerPoint:100, pointValue:1, welcomePoints:0 });
+                  const saveConfig = (c) => { lsSet('tq_loyalty_config', c); window._loyaltyConfig = c; };
+                  if(!window._loyaltyConfig) window._loyaltyConfig = config;
+                  return (
+                    <div>
+                      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'14px 18px', background:config.enabled?'#e8f5e9':'#f5f5f5', borderRadius:12, marginBottom:20, border:`1.5px solid ${config.enabled?G:'#e0e0e0'}` }}>
+                        <div>
+                          <div style={{ fontWeight:700, fontSize:14, color:config.enabled?'#2e7d32':'#888' }}>{config.enabled?'✅ نظام النقاط مفعّل':'نظام النقاط معطّل'}</div>
+                          <div style={{ fontSize:12, color:'#888', marginTop:2 }}>العملاء يكسبون نقاط مع كل عملية شراء</div>
+                        </div>
+                        <button onClick={()=>{ const c={...config,enabled:!config.enabled}; saveConfig(c); showToast(c.enabled?'تم تفعيل نظام النقاط':'تم تعطيل النقاط'); setTab('loyalty'); }} style={{ background:config.enabled?'#e74c3c':G, color:'#fff', border:'none', borderRadius:10, padding:'8px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700 }}>
+                          {config.enabled?'تعطيل':'تفعيل'}
+                        </button>
+                      </div>
+                      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))', gap:16 }}>
+                        <div style={{ background:'var(--surface2)', borderRadius:12, padding:16 }}>
+                          <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:8 }}>كل كم شيكل = نقطة واحدة</label>
+                          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                            <input type="number" min="1" value={config.shekelPerPoint} onChange={e=>{ const c={...config,shekelPerPoint:Number(e.target.value)||100}; saveConfig(c); setTab('loyalty'); }}
+                              style={{ flex:1, padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:15, fontWeight:700, color:G, textAlign:'center' }}/>
+                            <span style={{ fontSize:13, color:'#888', fontWeight:600 }}>₪</span>
+                          </div>
+                          <div style={{ fontSize:11, color:'#aaa', marginTop:6 }}>حالياً: كل ₪{config.shekelPerPoint} شراء = 1 نقطة</div>
+                        </div>
+                        <div style={{ background:'var(--surface2)', borderRadius:12, padding:16 }}>
+                          <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:8 }}>قيمة النقطة الواحدة (₪)</label>
+                          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                            <input type="number" min="0.1" step="0.1" value={config.pointValue} onChange={e=>{ const c={...config,pointValue:Number(e.target.value)||1}; saveConfig(c); setTab('loyalty'); }}
+                              style={{ flex:1, padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:15, fontWeight:700, color:G, textAlign:'center' }}/>
+                            <span style={{ fontSize:13, color:'#888', fontWeight:600 }}>₪</span>
+                          </div>
+                          <div style={{ fontSize:11, color:'#aaa', marginTop:6 }}>كل نقطة تساوي ₪{config.pointValue} خصم</div>
+                        </div>
+                        <div style={{ background:'var(--surface2)', borderRadius:12, padding:16 }}>
+                          <label style={{ fontSize:12, fontWeight:700, color:D, display:'block', marginBottom:8 }}>نقاط ترحيبية للمستخدم الجديد</label>
+                          <input type="number" min="0" value={config.welcomePoints} onChange={e=>{ const c={...config,welcomePoints:Number(e.target.value)||0}; saveConfig(c); setTab('loyalty'); }}
+                            style={{ width:'100%', padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:15, fontWeight:700, color:G, textAlign:'center' }}/>
+                          <div style={{ fontSize:11, color:'#aaa', marginTop:6 }}>{config.welcomePoints>0?`كل مستخدم جديد يحصل على ${config.welcomePoints} نقطة`:'لا نقاط ترحيبية'}</div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* مستويات الولاء */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🏆 مستويات الولاء</h2>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(180px,1fr))', gap:12 }}>
+                  {[
+                    { emoji:'🥉', label:'برونزي', min:0, max:499, color:'#cd7f32' },
+                    { emoji:'🥈', label:'فضي', min:500, max:1499, color:'#78909c' },
+                    { emoji:'🥇', label:'ذهبي', min:1500, max:3999, color:'#f39c12' },
+                    { emoji:'💎', label:'بلاتيني', min:4000, max:'∞', color:'#00bcd4' },
+                  ].map(t=>(
+                    <div key={t.label} style={{ background:t.color+'12', borderRadius:14, padding:'16px 18px', border:`1.5px solid ${t.color}30`, textAlign:'center' }}>
+                      <div style={{ fontSize:28 }}>{t.emoji}</div>
+                      <div style={{ fontWeight:800, fontSize:15, color:t.color, marginTop:6 }}>{t.label}</div>
+                      <div style={{ fontSize:12, color:'#888', marginTop:4 }}>{t.min} — {t.max} نقطة</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* إضافة نقاط يدوياً */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)' }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🎁 منح نقاط يدوياً</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أضف نقاط مكافأة لمستخدم معين كهدية أو تعويض.</div>
+                <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
+                  <div style={{ flex:1, minWidth:160 }}>
+                    <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>اسم المستخدم</label>
+                    <input id="pts-user" placeholder="الاسم أو البريد" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                  </div>
+                  <div style={{ width:100 }}>
+                    <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>عدد النقاط</label>
+                    <input id="pts-amount" type="number" min="1" defaultValue="10" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                  </div>
+                  <div style={{ flex:1, minWidth:120 }}>
+                    <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>السبب</label>
+                    <input id="pts-reason" placeholder="تعويض / مكافأة" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                  </div>
+                  <button onClick={()=>{
+                    const user=document.getElementById('pts-user').value.trim();
+                    const amount=Number(document.getElementById('pts-amount').value)||0;
+                    const reason=document.getElementById('pts-reason').value.trim()||'مكافأة';
+                    if(!user||!amount){showToast('أكمل البيانات','#e74c3c');return;}
+                    sendBroadcast(`⭐ ${user} حصل على ${amount} نقطة — ${reason}`);
+                    showToast(`✅ تم منح ${amount} نقطة لـ ${user}`);
+                    document.getElementById('pts-user').value='';
+                    document.getElementById('pts-reason').value='';
+                  }} style={{ background:G, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                    ⭐ منح نقاط
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {tab==='settings' && (
             <div>
@@ -3619,6 +4035,9 @@
     const price = product.discount>0 ? product.price*(1-product.discount/100) : product.price;
     const [shared, setShared] = useState(false);
     const [showQr, setShowQr] = useState(false);
+    const extraImgs = lsGet('tq_product_images', {})[product.id] || [];
+    const allImages = [product.image, ...extraImgs].filter(Boolean);
+    const [activeImg, setActiveImg] = useState(0);
     const handleShare = async () => {
       const text = `${product.name} · ${fmt(price)} فقط في Top Quality Super Market`;
       if (navigator.share) {
@@ -3636,14 +4055,36 @@
         onClick={e=>e.target===e.currentTarget&&onClose()}>
         <div style={{ background:'var(--surface)', borderRadius:24, width:480, maxWidth:'100%', maxHeight:'90vh', overflowY:'auto', boxShadow:'0 24px 64px rgba(0,0,0,0.28)', animation:'aiSlideUp 0.28s ease' }}>
           <div style={{ position:'relative' }}>
-            <div style={{ height:200, overflow:'hidden', borderRadius:'24px 24px 0 0', background:bg, display:'flex', alignItems:'center', justifyContent:'center' }}>
-              {product.image ? <img src={product.image} alt={product.name} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover' }}/> : CatIco ? <CatIco size={80} color={ic}/> : null}
+            <div style={{ height:220, overflow:'hidden', borderRadius:'24px 24px 0 0', background:bg, display:'flex', alignItems:'center', justifyContent:'center' }}>
+              {allImages.length > 0
+                ? <img src={allImages[activeImg]||allImages[0]} alt={product.name} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover', transition:'opacity 0.3s' }}/>
+                : CatIco ? <CatIco size={80} color={ic}/> : null}
             </div>
             <button onClick={onClose} style={{ position:'absolute', top:12, left:12, background:'rgba(255,255,255,0.92)', border:'none', borderRadius:'50%', width:36, height:36, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
               <XIcon size={17} color="#555"/>
             </button>
             {product.discount>0 && <div style={{ position:'absolute', top:12, right:12, background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', borderRadius:20, padding:'4px 12px', fontSize:13, fontWeight:800, boxShadow:'0 2px 8px rgba(150,203,63,0.45)' }}>-{product.discount}%</div>}
+            {/* مؤشرات الصور المتعددة */}
+            {allImages.length > 1 && (
+              <div style={{ position:'absolute', bottom:12, left:'50%', transform:'translateX(-50%)', display:'flex', gap:6 }}>
+                {allImages.map((_, idx) => (
+                  <button key={idx} onClick={(e)=>{e.stopPropagation();setActiveImg(idx);}}
+                    style={{ width:activeImg===idx?20:8, height:8, borderRadius:4, background:activeImg===idx?'#fff':'rgba(255,255,255,0.5)', border:'none', cursor:'pointer', transition:'all 0.2s', padding:0 }}/>
+                ))}
+              </div>
+            )}
           </div>
+          {/* معرض الصور المصغرة */}
+          {allImages.length > 1 && (
+            <div style={{ display:'flex', gap:6, padding:'10px 24px 0', overflowX:'auto' }}>
+              {allImages.map((img, idx) => (
+                <div key={idx} onClick={()=>setActiveImg(idx)}
+                  style={{ width:52, height:52, flexShrink:0, borderRadius:10, overflow:'hidden', cursor:'pointer', border:activeImg===idx?`2px solid ${TEAL}`:'2px solid transparent', opacity:activeImg===idx?1:0.6, transition:'all 0.2s' }}>
+                  <img src={img} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ padding:'20px 24px 28px' }}>
             <div style={{ display:'flex', alignItems:'start', justifyContent:'space-between', marginBottom:10 }}>
               <div style={{ flex:1 }}>
@@ -5028,21 +5469,28 @@
       setNotifications(prev=>[{id:Date.now(), msg, icon, time:Date.now()},...prev].slice(0,40));
     },[]);
 
-    // ── إرسال إشعار جماعي من الأدمن ────────────────────────────────────────
-    const sendBroadcast = useCallback((msg) => {
-      const bs = lsGet('tq_broadcasts', []);
+    // ── إرسال إشعار جماعي من الأدمن (Supabase + localStorage fallback) ──────
+    const sendBroadcast = useCallback(async (msg) => {
       const entry = { id: Date.now(), msg, time: Date.now() };
+      // حفظ في localStorage كفولباك
+      const bs = lsGet('tq_broadcasts', []);
       lsSet('tq_broadcasts', [...bs, entry].slice(-50));
       window.dispatchEvent(new CustomEvent('tq_broadcast'));
+      // حفظ في Supabase للوصول لجميع المستخدمين
+      try {
+        await window._sb.from('broadcasts').insert({ message: msg, created_at: new Date().toISOString() });
+      } catch(e) {
+        // الجدول قد لا يكون موجوداً — نعتمد على localStorage
+        console.log('broadcasts table not available, using localStorage');
+      }
     }, []);
 
-    // ── استقبال إشعارات الأدمن للمستخدمين المسجلين ──────────────────────────
+    // ── استقبال إشعارات الأدمن للمستخدمين ────────────────────────────────────
     useEffect(() => {
-      if (currentUser.isGuest || currentUser.isAdmin) return;
       const checkBroadcasts = () => {
         const bs  = lsGet('tq_broadcasts', []);
         const last = lsGet(uk('tq_last_broadcast'), 0);
-        const cutoff = Date.now() - 24 * 3600 * 1000; // فقط إشعارات الـ 24 ساعة الأخيرة
+        const cutoff = Date.now() - 24 * 3600 * 1000;
         const newBs = bs.filter(b => b.time > last && b.time > cutoff);
         if (newBs.length === 0) return;
         newBs.sort((a, b) => a.time - b.time).forEach(b => showToast(b.msg));
@@ -5050,18 +5498,34 @@
         lsSet(uk('tq_last_broadcast'), newLast);
         setLastBroadcastSeen(newLast);
       };
+      // فحص Supabase أيضاً
+      const checkSupabaseBroadcasts = async () => {
+        try {
+          const last = lsGet(uk('tq_last_broadcast_ts'), '2000-01-01');
+          const { data } = await window._sb.from('broadcasts').select('*').gt('created_at', last).order('created_at', { ascending: true }).limit(20);
+          if (data && data.length > 0) {
+            data.forEach(b => showToast(b.message));
+            lsSet(uk('tq_last_broadcast_ts'), data[data.length - 1].created_at);
+            // إشعار جهاز
+            if (notifOn && 'Notification' in window && Notification.permission === 'granted') {
+              data.forEach(b => { try { new Notification('Top Quality 🔔', { body: b.message, icon:'/icon-192.png' }); } catch{} });
+            }
+          }
+        } catch(e) { /* fallback to localStorage */ }
+      };
       checkBroadcasts();
+      checkSupabaseBroadcasts();
       const onBroadcast = () => checkBroadcasts();
       const onStorage   = (e) => { if (!e.key || e.key === 'tq_broadcasts') checkBroadcasts(); };
       window.addEventListener('tq_broadcast', onBroadcast);
       window.addEventListener('storage',      onStorage);
-      const timer = setInterval(checkBroadcasts, 15000); // فحص كل 15 ثانية
+      const timer = setInterval(() => { checkBroadcasts(); checkSupabaseBroadcasts(); }, 15000);
       return () => {
         window.removeEventListener('tq_broadcast', onBroadcast);
         window.removeEventListener('storage',      onStorage);
         clearInterval(timer);
       };
-    }, [showToast, currentUser.isGuest, currentUser.isAdmin]);
+    }, [showToast]);
 
     const addToCart    = useCallback((product)=>{ if(product.stock===0) return; setCart(prev=>{ const cur=prev[product.id]||0; if(product.stock>0 && cur>=product.stock) return prev; return {...prev,[product.id]:cur+1}; }); showToast(`أُضيف ${product.name} إلى السلة`); },[showToast]);
     const updateCart   = useCallback((id,qty)=>{
@@ -5153,12 +5617,13 @@
           window._sb.from('coupons').update({ used_count: (appliedCoupon.usedCount || 0) + 1 }).eq('id', appliedCoupon.id);
         }
       }
-      const earned = Math.floor(total);
+      const loyaltyConf = window._loyaltyConfig || lsGet('tq_loyalty_config', { enabled:true, shekelPerPoint:100, pointValue:1 });
+      const earned = loyaltyConf.enabled ? Math.floor(total / (loyaltyConf.shekelPerPoint || 100)) : 0;
       setLoyaltyPoints(prev => Math.max(0, prev - loyaltyUsed) + earned);
       setCart({});
       setCartOpen(false);
       setAppliedCoupon(null);
-      showToast(`تم استلام طلبك! ربحت ${earned} نقطة ولاء 🎉`);
+      showToast(earned > 0 ? `تم استلام طلبك! ربحت ${earned} نقطة ولاء 🎉` : 'تم استلام طلبك بنجاح! 🎉');
       checkoutBusy.current = false;
       setTimeout(() => setShowLuckyWheel(true), 700);
     },[cart, products, showToast, currentUser, appliedCoupon]);
@@ -5447,8 +5912,8 @@
             </div>
           </div>
           {!showFavs && !search && (
-            <div className="tq-scroll-fade" style={{ maxWidth:1200, margin:'0 auto' }}>
-              <div className="tq-cat-scroll" style={{ display:'flex', gap:6, padding:'0 20px 10px', overflowX:'auto', scrollbarWidth:'none' }}>
+            <div className="tq-scroll-fade" style={{ width:'100%' }}>
+              <div className="tq-cat-scroll" style={{ display:'flex', gap:6, padding:'0 12px 10px', overflowX:'auto', scrollbarWidth:'none' }}>
                 {window.CATEGORIES.map(cat=>(
                   <CategoryPill key={cat.id} cat={cat} active={selectedCat===cat.id} onSelect={setSelectedCat}/>
                 ))}
