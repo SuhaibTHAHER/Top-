@@ -2210,7 +2210,7 @@
           </h2>
           <span style={{ background:'rgba(239,68,68,0.1)', color:'#ef4444', borderRadius:20, padding:'3px 12px', fontSize:12, fontWeight:700 }}>الأكثر طلباً</span>
         </div>
-        <div style={{ display:'flex', gap:12, overflowX:'auto', paddingBottom:8, scrollbarWidth:'none' }}>
+        <div className="tq-smooth-scroll" style={{ display:'flex', gap:12, overflowX:'auto', paddingBottom:8, scrollbarWidth:'none', scrollSnapType:'x mandatory' }}>
           {bests.map(p => {
             const finalP = p.discount>0 ? p.price*(1-p.discount/100) : p.price;
             const bg = CAT_BG[p.category]||'#f5f5f5';
@@ -2218,10 +2218,10 @@
             const CatIco = window.CAT_ICONS && window.CAT_ICONS[p.category];
             const inCart = cart[p.id]||0;
             return (
-              <div key={p.id} style={{ flexShrink:0, width:148, background:'#fff', borderRadius:14, overflow:'hidden', boxShadow:'0 2px 8px rgba(0,0,0,0.08)', position:'relative', border:'1px solid #e5e7eb' }}>
+              <div key={p.id} style={{ flexShrink:0, width:148, background:'#fff', borderRadius:14, overflow:'hidden', boxShadow:'0 2px 8px rgba(0,0,0,0.08)', position:'relative', border:'1px solid #e5e7eb', scrollSnapAlign:'start', transition:'transform 0.2s' }}>
                 {p.discount>0 && <div style={{ position:'absolute', top:7, left:7, zIndex:2, background:GREEN, color:'#fff', borderRadius:20, padding:'2px 8px', fontSize:10, fontWeight:800 }}>-{p.discount}%</div>}
-                <button onClick={()=>onFav(p.id)} style={{ position:'absolute', top:6, right:6, zIndex:2, background:'rgba(255,255,255,0.92)', border:'none', borderRadius:'50%', width:26, height:26, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 1px 4px rgba(0,0,0,0.1)' }}>
-                  <HeartIcon size={13} color={favorites.has(p.id)?'#ef4444':'#d1d5db'} filled={favorites.has(p.id)}/>
+                <button onClick={()=>onFav(p.id)} className="tq-btn-press" style={{ position:'absolute', top:6, right:6, zIndex:2, background:'rgba(255,255,255,0.92)', border:'none', borderRadius:'50%', width:30, height:30, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 1px 4px rgba(0,0,0,0.1)' }}>
+                  <HeartIcon size={14} color={favorites.has(p.id)?'#ef4444':'#d1d5db'} filled={favorites.has(p.id)}/>
                 </button>
                 <div style={{ height:96, background:bg, display:'flex', alignItems:'center', justifyContent:'center', overflow:'hidden' }}>
                   {p.image ? <img src={p.image} alt={p.name} loading="lazy" style={{ width:'100%',height:'100%',objectFit:'cover' }}/> : CatIco && <CatIco size={42} color={ic}/>}
@@ -2832,7 +2832,7 @@
   }
 
   /* ── MobileBottomNav ────────────────────────────────────────────────── */
-  function MobileBottomNav({ cartCount, orders, onCart, onAI, onOrders, onProfile, onFavs, showFavs, activePanel }) {
+  function MobileBottomNav({ cartCount, orders, onCart, onAI, onOrders, onProfile, onFavs, showFavs, activePanel, isGuest }) {
     const isActive = (id) => activePanel === id || (id==='favs' && showFavs);
 
     const NavBtn = ({ id, icon, label, action, badge, color }) => {
@@ -2890,7 +2890,7 @@
           paddingBottom:'env(safe-area-inset-bottom,0px)',
           overflow:'visible'
         }}>
-          <NavBtn id="profile" icon={<UserIcon size={22}/>}  label="حسابي"  action={onProfile} color={GREEN}/>
+          <NavBtn id="profile" icon={<UserIcon size={22}/>}  label={isGuest?"تسجيل":"حسابي"}  action={onProfile} color={isGuest?TEAL:GREEN}/>
           <NavBtn id="orders"  icon={<ClockIcon size={22}/>} label="طلباتي" action={onOrders}  color={TEAL} badge={orders.length||0}/>
 
           {/* ── زر المساعد الذكي المرتفع ── */}
@@ -3730,14 +3730,14 @@
             </div>
 
             {inCart>0 ? (
-              <div style={{ display:'flex', alignItems:'center', gap:14, background:'linear-gradient(135deg,rgba(150,203,63,0.1),rgba(8,166,203,0.08))', border:'1.5px solid rgba(150,203,63,0.3)', borderRadius:14, padding:'12px 16px', marginBottom:16 }}>
-                <button onClick={()=>onUpdate(product.id,inCart-1)} style={{ width:36, height:36, borderRadius:'50%', border:`2px solid ${GREEN}`, background:'var(--surface)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><MinusIcon size={16} color={GREEN}/></button>
-                <span style={{ flex:1, textAlign:'center', fontWeight:900, fontSize:17, color:GREEN }}>{inCart} في السلة</span>
-                <button onClick={()=>onUpdate(product.id,inCart+1)} style={{ width:36, height:36, borderRadius:'50%', background:'linear-gradient(135deg,#96cb3f,#7fb82e)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 8px rgba(150,203,63,0.4)' }}><PlusIcon size={16} color="#fff"/></button>
+              <div style={{ display:'flex', alignItems:'center', gap:14, background:'linear-gradient(135deg,rgba(150,203,63,0.1),rgba(8,166,203,0.08))', border:'1.5px solid rgba(150,203,63,0.3)', borderRadius:14, padding:'14px 18px', marginBottom:16 }}>
+                <button onClick={()=>onUpdate(product.id,inCart-1)} className="tq-btn-press" style={{ width:42, height:42, borderRadius:'50%', border:`2px solid ${GREEN}`, background:'var(--surface)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.12s' }}><MinusIcon size={18} color={GREEN}/></button>
+                <span style={{ flex:1, textAlign:'center', fontWeight:900, fontSize:18, color:GREEN }}>{inCart} في السلة</span>
+                <button onClick={()=>onUpdate(product.id,inCart+1)} className="tq-btn-press" style={{ width:42, height:42, borderRadius:'50%', background:'linear-gradient(135deg,#96cb3f,#7fb82e)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 8px rgba(150,203,63,0.4)', transition:'all 0.12s' }}><PlusIcon size={18} color="#fff"/></button>
               </div>
             ) : (
-              <button onClick={()=>onAdd(product)} style={{ width:'100%', padding:'13px', background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', border:'none', borderRadius:14, fontFamily:'Almarai,sans-serif', fontSize:15, fontWeight:800, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8, marginBottom:16, transition:'transform 0.15s, box-shadow 0.15s', boxShadow:'0 4px 16px rgba(150,203,63,0.4)' }}>
-                <CartIcon size={18} color="#fff"/> أضف إلى السلة
+              <button onClick={()=>onAdd(product)} className="tq-btn-press" style={{ width:'100%', padding:'15px', background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', border:'none', borderRadius:14, fontFamily:'Almarai,sans-serif', fontSize:16, fontWeight:800, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8, marginBottom:16, transition:'transform 0.15s, box-shadow 0.15s', boxShadow:'0 4px 16px rgba(150,203,63,0.4)', minHeight:50 }}>
+                <CartIcon size={20} color="#fff"/> أضف إلى السلة
               </button>
             )}
             {related.length>0 && (
@@ -3858,16 +3858,16 @@
           </div>
         )}
         {/* أيقونات المنتج — شبكة 2×2 لتوفير المساحة على الصورة */}
-        <div style={{ position:'absolute', top:7, right:7, zIndex:2, display:'grid', gridTemplateColumns:'1fr 1fr', gap:4 }}>
+        <div style={{ position:'absolute', top:7, right:7, zIndex:2, display:'grid', gridTemplateColumns:'1fr 1fr', gap:5 }}>
           {[
             { key:'fav',     bg:isFav?'#fce4ec':'rgba(255,255,255,0.92)',     icon:<HeartIcon size={15} color={isFav?'#e74c3c':'#bbb'} filled={isFav}/>,      title:'مفضلة',          onClick:e=>{e.stopPropagation();onFav(product.id);} },
             { key:'cmp',     bg:inCompare?TEAL:'rgba(255,255,255,0.92)',       icon:<ScaleIcon size={14} color={inCompare?'#fff':'#bbb'}/>,                    title:'مقارنة',         onClick:e=>{e.stopPropagation();onCompare(product.id);} },
             { key:'watch',   bg:isWatched?'#fff8e1':'rgba(255,255,255,0.92)', icon:<BellIcon size={14} color={isWatched?'#f39c12':'#bbb'}/>,                  title:isWatched?'إلغاء تنبيه':'تنبيه السعر', onClick:e=>{e.stopPropagation();onWatch&&onWatch(product);}, hide:!onWatch },
             { key:'share',   bg:copied?'#e8f5e9':'rgba(255,255,255,0.92)',     icon:copied?<CheckIcon size={14} color={GREEN}/>:<ShareIcon size={13} color="#bbb"/>, title:'مشاركة',    onClick:handleCardShare },
           ].filter(b=>!b.hide).map(b=>(
-            <button key={b.key} onClick={b.onClick} title={b.title}
-              style={{ background:b.bg, border:'none', borderRadius:'50%', width:30, height:30, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 1px 5px rgba(0,0,0,0.15)', transition:'transform 0.15s, background 0.15s' }}
-              onMouseEnter={e=>e.currentTarget.style.transform='scale(1.18)'} onMouseLeave={e=>e.currentTarget.style.transform=''}>
+            <button key={b.key} onClick={b.onClick} title={b.title} className="tq-btn-press"
+              style={{ background:b.bg, border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 8px rgba(0,0,0,0.13)', transition:'transform 0.12s, background 0.15s, box-shadow 0.15s' }}
+              onMouseEnter={e=>{e.currentTarget.style.transform='scale(1.15)';e.currentTarget.style.boxShadow='0 4px 12px rgba(0,0,0,0.2)';}} onMouseLeave={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow='0 2px 8px rgba(0,0,0,0.13)';}}>
               {b.icon}
             </button>
           ))}
@@ -3896,7 +3896,7 @@
             {outOfStock ? (
               <button disabled style={{ background:'#eeeeee', color:'#aaa', border:'none', borderRadius:11, padding:'8px 14px', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700, cursor:'not-allowed', whiteSpace:'nowrap' }}>نفذ المخزون</button>
             ) : (
-              <button onClick={handleAdd} style={{ background:added?'linear-gradient(135deg,#27ae60,#1e9152)':'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', border:'none', borderRadius:11, padding:'8px 16px', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', transition:'all 0.2s', whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:5, boxShadow:added?'0 3px 10px rgba(39,174,96,0.4)':'0 3px 10px rgba(150,203,63,0.35)' }}>
+              <button onClick={handleAdd} className="tq-btn-press" style={{ background:added?'linear-gradient(135deg,#27ae60,#1e9152)':'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', border:'none', borderRadius:11, padding:'9px 18px', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', transition:'all 0.2s', whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:5, boxShadow:added?'0 3px 10px rgba(39,174,96,0.4)':'0 3px 10px rgba(150,203,63,0.35)', minHeight:38 }}>
                 {added ? <><CheckIcon size={14} color="#fff"/> أُضيف</> : inCart>0 ? <><PlusIcon size={14} color="#fff"/> ({inCart})</> : <><PlusIcon size={14} color="#fff"/> أضف</>}
               </button>
             )}
@@ -3941,10 +3941,12 @@
           </div>
           <div style={{ flex:1, overflowY:'auto' }}>
             {notifications.length===0 ? (
-              <div style={{ textAlign:'center', padding:'60px 20px', color:'#ccc' }}>
-                <BellIcon size={52} color="#e8e8e8"/>
-                <p style={{ marginTop:14, fontWeight:700, fontSize:14, color:'#c8c8c8' }}>لا توجد إشعارات بعد</p>
-                <p style={{ fontSize:12, color:'#d8d8d8', marginTop:4 }}>ستظهر هنا جميع التنبيهات</p>
+              <div style={{ textAlign:'center', padding:'60px 20px', color:'#ccc', animation:'fadeIn 0.4s ease' }}>
+                <div style={{ width:80, height:80, borderRadius:'50%', background:'rgba(150,203,63,0.06)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
+                  <BellIcon size={38} color="#d0d5dd"/>
+                </div>
+                <p style={{ marginTop:14, fontWeight:800, fontSize:15, color:'#9ca3af' }}>لا توجد إشعارات بعد</p>
+                <p style={{ fontSize:13, color:'#bbb', marginTop:6, lineHeight:1.6 }}>ستظهر هنا تنبيهات العروض والتحديثات</p>
               </div>
             ) : (
               <div>
@@ -4039,7 +4041,7 @@
     return (
       <div style={{ position:'fixed', inset:0, zIndex:1000, display:'flex' }}>
         <div onClick={onClose} style={{ flex:1, background:'rgba(0,0,0,0.4)', cursor:'pointer' }}/>
-        <div style={{ width:360, background:'var(--surface)', display:'flex', flexDirection:'column', boxShadow:'-4px 0 24px rgba(0,0,0,0.15)', animation:'drawerIn 0.28s ease' }}>
+        <div style={{ width:380, maxWidth:'92vw', background:'var(--surface)', display:'flex', flexDirection:'column', boxShadow:'-4px 0 24px rgba(0,0,0,0.15)', animation:'drawerIn 0.28s ease' }}>
           <div style={{ background:'linear-gradient(135deg,#08a6cb,#0b8aaa)', padding:'18px 20px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
             <div style={{ display:'flex', alignItems:'center', gap:10 }}>
               <CartIcon size={22} color="#fff"/>
@@ -4052,9 +4054,12 @@
           </div>
           <div style={{ flex:1, overflowY:'auto', padding:16, display:'flex', flexDirection:'column', gap:12 }}>
             {items.length===0 ? (
-              <div style={{ textAlign:'center', padding:'50px 20px', color:'#ccc' }}>
-                <CartIcon size={56} color="#e0e0e0"/>
-                <p style={{ fontWeight:600, fontSize:15, marginTop:14, color:'#bbb' }}>السلة فارغة</p>
+              <div style={{ textAlign:'center', padding:'60px 20px', color:'#ccc', animation:'fadeIn 0.4s ease' }}>
+                <div style={{ width:80, height:80, borderRadius:'50%', background:'rgba(8,166,203,0.06)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
+                  <CartIcon size={40} color="#d0d5dd"/>
+                </div>
+                <p style={{ fontWeight:800, fontSize:16, color:'#9ca3af', marginBottom:6 }}>السلة فارغة</p>
+                <p style={{ fontSize:13, color:'#bbb', lineHeight:1.6 }}>أضف منتجات من المتجر وستظهر هنا</p>
               </div>
             ) : items.map(({product,qty})=>{
               const price  = product.discount>0?product.price*(1-product.discount/100):product.price;
@@ -4077,9 +4082,9 @@
                       </div>
                     </div>
                     <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                      <button onClick={()=>onUpdate(product.id,qty-1)} style={{ width:28, height:28, borderRadius:'50%', border:`1.5px solid ${GREEN}`, background:'var(--surface)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><MinusIcon size={14} color={GREEN}/></button>
-                      <span style={{ width:22, textAlign:'center', fontWeight:800, fontSize:15 }}>{qty}</span>
-                      <button onClick={()=>{ if(product.stock>0 && qty>=product.stock) return; onUpdate(product.id,qty+1); }} style={{ width:28, height:28, borderRadius:'50%', background:(product.stock>0 && qty>=product.stock)?'#ccc':GREEN, border:'none', cursor:(product.stock>0 && qty>=product.stock)?'not-allowed':'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><PlusIcon size={14} color="#fff"/></button>
+                      <button onClick={()=>onUpdate(product.id,qty-1)} className="tq-btn-press" style={{ width:34, height:34, borderRadius:'50%', border:`1.5px solid ${GREEN}`, background:'var(--surface)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.12s' }}><MinusIcon size={15} color={GREEN}/></button>
+                      <span style={{ width:26, textAlign:'center', fontWeight:900, fontSize:16 }}>{qty}</span>
+                      <button onClick={()=>{ if(product.stock>0 && qty>=product.stock) return; onUpdate(product.id,qty+1); }} className="tq-btn-press" style={{ width:34, height:34, borderRadius:'50%', background:(product.stock>0 && qty>=product.stock)?'#ccc':GREEN, border:'none', cursor:(product.stock>0 && qty>=product.stock)?'not-allowed':'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.12s' }}><PlusIcon size={15} color="#fff"/></button>
                     </div>
                   </div>
                   {openNoteId===product.id && (
@@ -4268,7 +4273,8 @@
 
   const Toast = React.memo(function Toast({ message, onDone }) {
     useEffect(()=>{ const t=setTimeout(onDone,3000); return ()=>clearTimeout(t); },[message]);
-    return <div style={{ position:'fixed', bottom:28, left:'50%', transform:'translateX(-50%)', background:DARK, color:'#fff', padding:'12px 26px', borderRadius:30, fontSize:14, fontWeight:700, boxShadow:'0 4px 24px rgba(0,0,0,0.22)', zIndex:5000, animation:'toastUp 0.3s ease', whiteSpace:'nowrap' }}>{message}</div>;
+    const isMobile = window.innerWidth <= 768;
+    return <div style={{ position:'fixed', bottom:isMobile?82:28, left:'50%', transform:'translateX(-50%)', background:DARK, color:'#fff', padding:'12px 26px', borderRadius:30, fontSize:14, fontWeight:700, boxShadow:'0 4px 24px rgba(0,0,0,0.22)', zIndex:5000, animation:'toastUp 0.3s ease', whiteSpace:'nowrap', maxWidth:'90vw', overflow:'hidden', textOverflow:'ellipsis' }}>{message}</div>;
   });
 
   // ── Custom hook: debounced localStorage write ───────────────────────────
@@ -4581,10 +4587,11 @@
             {/* Guest */}
             <div style={{ padding:'0 28px 28px' }}>
               <button onClick={()=>onLogin({ id:'guest_'+Math.random().toString(36).slice(2,9), name:'ضيف', phone:'', email:'', isAdmin:false, isGuest:true })}
-                style={{ width:'100%', padding:'11px', borderRadius:10, border:'1.5px dashed #d1d5db', background:'transparent', color:'#6b7280', fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'Almarai,sans-serif', transition:'all 0.2s' }}
-                onMouseEnter={e=>{e.currentTarget.style.borderColor='#08a6cb'; e.currentTarget.style.color='#08a6cb';}}
-                onMouseLeave={e=>{e.currentTarget.style.borderColor='#d1d5db'; e.currentTarget.style.color='#6b7280';}}>
-                👤 متابعة كضيف بدون تسجيل
+                className="tq-btn-press"
+                style={{ width:'100%', padding:'12px', borderRadius:10, border:'1.5px dashed #d1d5db', background:'transparent', color:'#6b7280', fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'Almarai,sans-serif', transition:'all 0.2s', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}
+                onMouseEnter={e=>{e.currentTarget.style.borderColor='#08a6cb'; e.currentTarget.style.color='#08a6cb'; e.currentTarget.style.background='rgba(8,166,203,0.04)';}}
+                onMouseLeave={e=>{e.currentTarget.style.borderColor='#d1d5db'; e.currentTarget.style.color='#6b7280'; e.currentTarget.style.background='transparent';}}>
+                👤 تصفّح كضيف بدون تسجيل
               </button>
             </div>
           </div>
@@ -4744,7 +4751,7 @@
     );
   });
 
-  function ShopApp({ currentUser, onLogout }) {
+  function ShopApp({ currentUser, onLogout, onGoToLogin }) {
     const darkMode = false;
     const uid = currentUser.id;
     const uk  = (key) => `${key}_${uid}`;
@@ -4758,6 +4765,7 @@
       const saved = lsGet('tq_products', null);
       return (saved && Array.isArray(saved) && saved.length > 0) ? saved : window.INITIAL_PRODUCTS;
     });
+    const [productsLoading, setProductsLoading] = useState(true);
     // Load products from Supabase (shared across all users)
     const mapProduct = (p) => ({ id:p.id, name:p.name, category:p.category, price:parseFloat(p.price), discount:p.discount||0, desc:p.description||'', stock:p.stock||0, image:p.image_url||null, featured:!!p.featured, flashDeal:!!p.flash_deal, flashEndsAt:p.flash_ends_at||null, label:p.label||'' });
     useEffect(() => {
@@ -4769,6 +4777,7 @@
         } else if (error) {
           console.warn('[TopQ] Products fetch error:', error.message);
         }
+        setProductsLoading(false);
       });
       // Realtime: listen for product changes (admin edits sync to all users)
       const prodChannel = window._sb.channel('products-rt')
@@ -5262,9 +5271,30 @@
           @keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
           @keyframes tickerScroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
           @keyframes stockPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.75;transform:scale(1.08)}}
+          @keyframes skeletonShimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+          @keyframes badgePop{0%{transform:scale(0.5)}50%{transform:scale(1.25)}100%{transform:scale(1)}}
+          @keyframes rippleOut{0%{transform:scale(0);opacity:0.5}100%{transform:scale(2.5);opacity:0}}
+          @keyframes subtleBounce{0%{transform:translateY(0)}50%{transform:translateY(-3px)}100%{transform:translateY(0)}}
+          @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+          .tq-skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);background-size:200% 100%;animation:skeletonShimmer 1.5s ease-in-out infinite;border-radius:8px}
+          .tq-cat-scroll{scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+          .tq-cat-scroll::-webkit-scrollbar{display:none}
+          .tq-cat-scroll>*{scroll-snap-align:start}
+          .tq-scroll-fade{position:relative}
+          .tq-scroll-fade::before,.tq-scroll-fade::after{content:'';position:absolute;top:0;bottom:0;width:28px;z-index:2;pointer-events:none}
+          .tq-scroll-fade::before{right:0;background:linear-gradient(to right,transparent,var(--bg))}
+          .tq-scroll-fade::after{left:0;background:linear-gradient(to left,transparent,var(--bg))}
+          .tq-btn-press{transition:transform 0.1s ease!important}
+          .tq-btn-press:active{transform:scale(0.95)!important}
+          .tq-card-hover{transition:transform 0.22s ease,box-shadow 0.22s ease}
+          .tq-smooth-scroll{scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+          .tq-smooth-scroll::-webkit-scrollbar{display:none}
           *{box-sizing:border-box}
           ::-webkit-scrollbar{width:5px;height:5px}
           ::-webkit-scrollbar-thumb{background:${GREEN};border-radius:4px}
+          @media(max-width:768px){
+            .tq-toast-mobile{bottom:80px!important}
+          }
         `}</style>
 
         {announcement && announcement !== dismissedAnn && (
@@ -5309,6 +5339,13 @@
                 onBlur={e=>{ e.target.style.borderColor='var(--border)'; e.target.style.boxShadow='none'; setTimeout(()=>setShowSearchDrop(false), 160); }}
                 onKeyDown={e=>{ if(e.key==='Escape'){ setShowSearchDrop(false); e.target.blur(); } if(e.key==='Enter'&&search.trim()){ addToHistory(search.trim()); setShowSearchDrop(false); } }}
                 style={{ width:'100%', padding:'10px 40px 10px 40px', border:'1.5px solid var(--border)', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:14, color:'var(--text)', outline:'none', transition:'border-color 0.2s,box-shadow 0.2s', background:'var(--input-bg)' }}/>
+              {search && (
+                <button onClick={()=>{ setSearch(''); setShowSearchDrop(false); }} title="مسح البحث"
+                  style={{ position:'absolute', left:36, top:'50%', transform:'translateY(-50%)', zIndex:2, background:'rgba(0,0,0,0.06)', border:'none', borderRadius:'50%', width:22, height:22, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.15s' }}
+                  onMouseEnter={e=>e.currentTarget.style.background='rgba(0,0,0,0.12)'} onMouseLeave={e=>e.currentTarget.style.background='rgba(0,0,0,0.06)'}>
+                  <XIcon size={12} color="#666"/>
+                </button>
+              )}
               <button onClick={startVoice} title="بحث صوتي" style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', zIndex:2, background:voiceActive?'rgba(239,68,68,0.1)':'transparent', border:'none', borderRadius:8, cursor:'pointer', display:'flex', alignItems:'center', padding:'4px', transition:'background 0.2s' }}>
                 <MicIcon size={17} color={voiceActive?'#ef4444':'#9ca3af'}/>
               </button>
@@ -5367,7 +5404,7 @@
               </button>
               {winW>768 && (
                 currentUser.isGuest ? (
-                  <button onClick={onLogout} title="تسجيل الدخول" style={{ background:`linear-gradient(135deg,${TEAL},#158fa6)`, border:'none', borderRadius:9, padding:'8px 14px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, transition:'all 0.18s', color:'#fff', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, boxShadow:'0 3px 10px rgba(8,166,203,0.3)' }}>
+                  <button onClick={onGoToLogin} title="تسجيل الدخول" style={{ background:`linear-gradient(135deg,${TEAL},#158fa6)`, border:'none', borderRadius:9, padding:'8px 14px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, transition:'all 0.18s', color:'#fff', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, boxShadow:'0 3px 10px rgba(8,166,203,0.3)' }}>
                     <UserIcon size={16} color="#fff"/> دخول / تسجيل
                   </button>
                 ) : (
@@ -5385,10 +5422,12 @@
             </div>
           </div>
           {!showFavs && !search && (
-            <div style={{ display:'flex', gap:6, padding:'0 20px 10px', overflowX:'auto', maxWidth:1200, margin:'0 auto', scrollbarWidth:'none' }}>
-              {window.CATEGORIES.map(cat=>(
-                <CategoryPill key={cat.id} cat={cat} active={selectedCat===cat.id} onSelect={setSelectedCat}/>
-              ))}
+            <div className="tq-scroll-fade" style={{ maxWidth:1200, margin:'0 auto' }}>
+              <div className="tq-cat-scroll" style={{ display:'flex', gap:6, padding:'0 20px 10px', overflowX:'auto', scrollbarWidth:'none' }}>
+                {window.CATEGORIES.map(cat=>(
+                  <CategoryPill key={cat.id} cat={cat} active={selectedCat===cat.id} onSelect={setSelectedCat}/>
+                ))}
+              </div>
             </div>
           )}
         </header>
@@ -5475,11 +5514,27 @@
               )}
             </div>
           )}
-          {filteredProducts.length===0 ? (
-            <div style={{ textAlign:'center', padding:'70px 20px' }}>
+          {productsLoading && products.length === 0 ? (
+            <div style={{ display:'grid', gridTemplateColumns:winW<=480?'repeat(2,1fr)':'repeat(auto-fill,minmax(210px,1fr))', gap:winW<=480?12:20 }}>
+              {[1,2,3,4,5,6].map(i=>(
+                <div key={i} style={{ background:'var(--surface)', borderRadius:18, overflow:'hidden', boxShadow:'var(--card-shadow)' }}>
+                  <div className="tq-skeleton" style={{ height:130, borderRadius:0 }}/>
+                  <div style={{ padding:'14px 14px 16px', display:'flex', flexDirection:'column', gap:10 }}>
+                    <div className="tq-skeleton" style={{ height:16, width:'70%' }}/>
+                    <div className="tq-skeleton" style={{ height:12, width:'90%' }}/>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:4 }}>
+                      <div className="tq-skeleton" style={{ height:22, width:60 }}/>
+                      <div className="tq-skeleton" style={{ height:36, width:70, borderRadius:11 }}/>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredProducts.length===0 ? (
+            <div style={{ textAlign:'center', padding:'70px 20px', animation:'fadeIn 0.4s ease' }}>
               {showFavs
-                ? <><HeartIcon size={64} color="#f8d7da"/><p style={{ fontSize:18, fontWeight:700, color:'#bbb', marginTop:16 }}>قائمة المفضلة فارغة</p><p style={{ fontSize:14, color:'#ddd', marginTop:6 }}>انقر على ❤️ على أي منتج لحفظه هنا</p></>
-                : <><SearchIcon size={64} color="#ddd"/><p style={{ fontSize:18, fontWeight:700, color:'#bbb', marginTop:16 }}>لا توجد نتائج</p><p style={{ fontSize:14, color:'#ddd', marginTop:6 }}>جرب كلمة بحث مختلفة</p></>
+                ? <><div style={{ width:88, height:88, borderRadius:'50%', background:'rgba(231,76,60,0.06)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 18px' }}><HeartIcon size={42} color="#f5b7b1"/></div><p style={{ fontSize:18, fontWeight:800, color:'#9ca3af', marginBottom:6 }}>قائمة المفضلة فارغة</p><p style={{ fontSize:14, color:'#bbb', lineHeight:1.6 }}>اضغط على ❤️ على أي منتج لحفظه هنا</p></>
+                : <><div style={{ width:88, height:88, borderRadius:'50%', background:'rgba(8,166,203,0.06)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 18px' }}><SearchIcon size={42} color="#d0d5dd"/></div><p style={{ fontSize:18, fontWeight:800, color:'#9ca3af', marginBottom:6 }}>لا توجد نتائج</p><p style={{ fontSize:14, color:'#bbb', lineHeight:1.6 }}>جرب كلمة بحث مختلفة أو تصفح الأقسام</p></>
               }
             </div>
           ) : (
@@ -5509,7 +5564,7 @@
 
         {showScrollTop && (
           <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} title="العودة للأعلى"
-            style={{ position:'fixed', bottom: compareList.length>0?148:60, left:'50%', transform:'translateX(-50%)', zIndex:450, background:GREEN, color:'#fff', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:`0 4px 18px rgba(140,198,63,0.5)`, animation:'toastUp 0.25s ease', transition:'opacity 0.2s' }}>
+            style={{ position:'fixed', bottom: winW<=768 ? 80 : (compareList.length>0?148:60), left:'50%', transform:'translateX(-50%)', zIndex:450, background:GREEN, color:'#fff', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:`0 4px 18px rgba(140,198,63,0.5)`, animation:'toastUp 0.25s ease', transition:'opacity 0.2s' }}>
             <ArrowUpIcon size={20} color="#fff"/>
           </button>
         )}
@@ -5539,12 +5594,13 @@
             onCart={()=>setCartOpen(true)}
             onAI={()=>setShowAI(true)}
             onOrders={()=>setShowOrders(true)}
-            onProfile={()=>setShowProfile(true)}
+            onProfile={()=>{ currentUser.isGuest ? onGoToLogin() : setShowProfile(true); }}
             onNotif={()=>{ setShowNotifCenter(true); setLastNotifRead(Date.now()); }}
             unreadNotif={unreadNotifCount}
             onFavs={()=>{ setShowFavs(v=>!v); setSearch(''); setSelectedCat('all'); }}
             showFavs={showFavs}
             activePanel={cartOpen?'cart':showOrders?'orders':showProfile?'profile':showFavs?'favs':null}
+            isGuest={currentUser.isGuest}
           />
         )}
       </div>
@@ -5636,10 +5692,12 @@
       try { window.google?.accounts?.id?.disableAutoSelect(); } catch (_) {}
       setCurrentUser({ id: 'guest', name: 'ضيف', isGuest: true });
     };
+    // Guest → login screen (separate from logout which keeps guest mode)
+    const goToLogin = () => setCurrentUser(null);
 
     if (authLoading) return null;
     if (!currentUser) return <LoginScreen onLogin={handleLogin}/>;
-    return <ShopApp key={String(currentUser.id)} currentUser={currentUser} onLogout={handleLogout}/>;
+    return <ShopApp key={String(currentUser.id)} currentUser={currentUser} onLogout={handleLogout} onGoToLogin={goToLogin}/>;
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(
