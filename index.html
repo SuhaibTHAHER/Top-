@@ -2355,29 +2355,29 @@
               {/* ── عروض الكميات ── */}
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>📦 عروض الكميات</h2>
-                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "اشتري X واحصل على خصم" للتصنيفات.</div>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "اشتري X قطعة من منتج معين واحصل على خصم".</div>
                 {(()=>{
-                  const bulkDeals = lsGet('tq_bulk_deals', [
-                    { id:1, emoji:'🥬', cat:'produce',   minQty:3, title:'اشترِ 3 خضار وفّر 10%',  discPct:10, color:'#96cb3f', enabled:true },
-                    { id:2, emoji:'🍿', cat:'snacks',    minQty:2, title:'مسليَّان بسعر واحد + خصم', discPct:50, color:'#ffa726', enabled:true },
-                    { id:3, emoji:'🥤', cat:'beverages', minQty:4, title:'4 مشروبات بسعر 3',       discPct:25, color:'#42a5f5', enabled:true },
-                  ]);
+                  const bulkDeals = lsGet('tq_bulk_deals', []);
                   const saveBulk = (deals) => lsSet('tq_bulk_deals', deals);
-                  const emojis={produce:'🥬',dairy:'🥛',snacks:'🍿',beverages:'🥤',bakery:'🍞',meat:'🍗',grains:'🌾'};
-                  const colors={produce:'#96cb3f',dairy:'#7cb342',snacks:'#ffa726',beverages:'#42a5f5',bakery:'#ff8f00',meat:'#ef5350',grains:'#8d6e63'};
                   return (
                     <div>
                       <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:16 }}>
-                        {bulkDeals.map(d=>(
-                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.enabled===false?'#f9f9f9':d.color+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.enabled===false?'#e0e0e0':d.color+'30'}`, opacity:d.enabled===false?0.6:1, flexWrap:'wrap', gap:8 }}>
+                        {bulkDeals.length===0 && <div style={{ textAlign:'center', padding:'16px', color:'#bbb', fontSize:14 }}>لا توجد عروض كميات — أضف واحداً!</div>}
+                        {bulkDeals.map(d=>{
+                          const prod = products.find(p=>p.id===d.productId);
+                          return (
+                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.enabled===false?'#f9f9f9':(d.color||G)+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.enabled===false?'#e0e0e0':(d.color||G)+'30'}`, opacity:d.enabled===false?0.6:1, flexWrap:'wrap', gap:8 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
-                              <span style={{ fontSize:22 }}>{d.emoji}</span>
+                              {prod && prod.image ? <img src={prod.image} alt="" style={{ width:40, height:40, borderRadius:8, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:22 }}>📦</span>}
                               <div style={{ minWidth:0 }}>
-                                <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6 }}>
+                                <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
                                   {d.title}
                                   {d.enabled===false && <span style={{ fontSize:10, fontWeight:800, color:'#999', background:'#eee', borderRadius:10, padding:'2px 8px' }}>معطّل</span>}
                                 </div>
-                                <div style={{ fontSize:12, color:'#888' }}>التصنيف: {window.CATEGORIES.find(c=>c.id===d.cat)?.name||d.cat} · الحد الأدنى: {d.minQty} قطع · خصم: {d.discPct}%</div>
+                                <div style={{ fontSize:12, color:'#888' }}>
+                                  المنتج: {prod?prod.name:'(محذوف)'} · الحد الأدنى: {d.minQty} قطع · خصم: {d.discPct}%
+                                  {prod&&` · السعر: ₪${prod.price.toFixed(2)}`}
+                                </div>
                               </div>
                             </div>
                             <div style={{ display:'flex', gap:5, flexShrink:0 }}>
@@ -2396,15 +2396,17 @@
                               <button onClick={()=>{ const updated=bulkDeals.filter(x=>x.id!==d.id); saveBulk(updated); showToast('تم حذف العرض','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><TrashIcon size={14} color="#e74c3c"/></button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       <div style={{ background:'var(--surface2)', borderRadius:12, padding:16 }}>
                         <h3 style={{ fontSize:14, fontWeight:700, color:D, marginBottom:12 }}>إضافة عرض كميات جديد</h3>
                         <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
-                          <div>
-                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>التصنيف</label>
-                            <select id="bulk-cat" style={{ padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}>
-                              {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+                          <div style={{ flex:1, minWidth:200 }}>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>المنتج</label>
+                            <select id="bulk-product" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}>
+                              <option value="">— اختر منتجاً —</option>
+                              {products.map(p=><option key={p.id} value={p.id}>{p.name} · ₪{p.price.toFixed(2)}</option>)}
                             </select>
                           </div>
                           <div>
@@ -2420,16 +2422,20 @@
                             <input id="bulk-title" placeholder="مثال: اشتري 3 وفّر 10%" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                           </div>
                           <button onClick={()=>{
-                            const cat=document.getElementById('bulk-cat').value;
+                            const productId=Number(document.getElementById('bulk-product').value);
+                            if(!productId){showToast('اختر منتجاً','#e74c3c');return;}
                             const qty=Number(document.getElementById('bulk-qty').value)||3;
                             const disc=Number(document.getElementById('bulk-disc').value)||10;
                             const title=document.getElementById('bulk-title').value.trim();
-                            if(!title){showToast('أدخل عنوان العرض','#e74c3c');return;}
-                            const newDeal={id:Date.now(),emoji:emojis[cat]||'📦',cat,minQty:qty,title,discPct:disc,color:colors[cat]||G,enabled:true};
+                            const prod=products.find(p=>p.id===productId);
+                            if(!title&&prod){ document.getElementById('bulk-title').value=`اشترِ ${qty} ${prod.name} وفّر ${disc}%`; }
+                            const finalTitle=document.getElementById('bulk-title').value.trim()||`اشترِ ${qty} وفّر ${disc}%`;
+                            const newDeal={id:Date.now(),productId,minQty:qty,title:finalTitle,discPct:disc,color:G,enabled:true};
                             const updated=[...bulkDeals,newDeal];
                             saveBulk(updated);
-                            showToast('✅ تم إضافة عرض الكمية');
+                            showToast(`✅ تم إضافة عرض كمية لـ ${prod?prod.name:''}`);
                             document.getElementById('bulk-title').value='';
+                            document.getElementById('bulk-product').value='';
                             setTab('offers');
                           }} style={{ background:G, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
                             <PlusIcon size={14} color="#fff"/> إضافة
@@ -3031,17 +3037,18 @@
         </div>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(195px,1fr))', gap:12 }}>
           {BULK_DEALS.map(deal => {
-            const qty = Object.entries(cart).reduce((s,[id,q])=>{ const p=products.find(x=>x.id===Number(id)); return s+(p&&p.category===deal.cat?q:0); },0);
+            const qty = Number(cart[deal.productId]) || 0;
+            const prod = products.find(p=>p.id===deal.productId);
             const pct = Math.min(qty/deal.minQty, 1);
             const done = qty >= deal.minQty;
             return (
               <div key={deal.id} style={{ background:done?`linear-gradient(135deg,rgba(150,203,63,0.08),rgba(150,203,63,0.04))`:'#fff', borderRadius:14, padding:'16px', border:`1.5px solid ${done?GREEN+'60':'#e5e7eb'}`, transition:'all 0.3s', boxShadow:'0 2px 8px rgba(0,0,0,0.06)' }}>
                 <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
-                  <span style={{ fontSize:28 }}>{deal.emoji}</span>
+                  {prod && prod.image ? <img src={prod.image} alt="" style={{ width:36, height:36, borderRadius:8, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:28 }}>📦</span>}
                   <div style={{ fontSize:13, fontWeight:800, color:done?GREEN:DARK, lineHeight:1.35 }}>{deal.title}</div>
                 </div>
                 <div style={{ height:6, background:'#f1f5f9', borderRadius:4, overflow:'hidden', marginBottom:8 }}>
-                  <div style={{ height:'100%', background:done?`linear-gradient(90deg,${GREEN},#7fb82e)`:deal.color, borderRadius:4, width:`${pct*100}%`, transition:'width 0.6s ease' }}/>
+                  <div style={{ height:'100%', background:done?`linear-gradient(90deg,${GREEN},#7fb82e)`:deal.color||GREEN, borderRadius:4, width:`${pct*100}%`, transition:'width 0.6s ease' }}/>
                 </div>
                 <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, fontWeight:600 }}>
                   <span style={{ color:done?GREEN:'#9ca3af' }}>{done?'✅ تم تفعيل العرض!':'أضف المزيد للخصم'}</span>
@@ -3231,11 +3238,10 @@
     { id:3, title:'تخفيضات اللحوم 🍗',       sub:'عروض حصرية على الدواجن والأسماك الطازجة',  cat:'meat',    badge:'خاص', bg:'linear-gradient(130deg,#c0392b 0%,#e74c3c 60%,#f1948a 100%)' },
   ];
 
-  const BULK_DEALS = [
-    { id:1, emoji:'🥬', cat:'produce',   minQty:3, title:'اشترِ 3 خضار وفّر 10%',    color:'#96cb3f' },
-    { id:2, emoji:'🍿', cat:'snacks',    minQty:2, title:'مسليَّان بسعر واحد + خصم', color:'#ffa726' },
-    { id:3, emoji:'🥤', cat:'beverages', minQty:4, title:'4 مشروبات بسعر 3',          color:'#42a5f5' },
-  ];
+  const BULK_DEALS = (() => {
+    const saved = lsGet('tq_bulk_deals', []);
+    return saved.filter(d => d.enabled !== false && d.productId);
+  })();
 
   const BESTSELLER_IDS = [25, 2, 28, 18, 7, 11];
   function getSmartSuggestion(cart, products) {
