@@ -1511,9 +1511,22 @@
     const [val,   setVal]   = useStateAdmin('');
     const [lbl,   setLbl]   = useStateAdmin('');
     const [minOrd, setMinOrd] = useStateAdmin('');
+    const [maxUse, setMaxUse] = useStateAdmin('');
+    const [expiry, setExpiry] = useStateAdmin('');
+    const [couponCat, setCouponCat] = useStateAdmin('all');
     const [saving, setSaving] = useStateAdmin(false);
     const [editKey, setEditKey] = useStateAdmin(null);
     const [editForm, setEditForm] = useStateAdmin({});
+    const [filterStatus, setFilterStatus] = useStateAdmin('all');
+    const [searchQ, setSearchQ] = useStateAdmin('');
+    const getCouponStatus = (cp) => {
+      if (cp.disabled) return 'disabled';
+      if (cp.expiresAt && new Date(cp.expiresAt) < new Date()) return 'expired';
+      if (cp.maxUses > 0 && (cp.usedCount||0) >= cp.maxUses) return 'maxed';
+      return 'active';
+    };
+    const statusLabel = { active:'فعّال', expired:'منتهي', disabled:'معطّل', maxed:'مكتمل' };
+    const statusColor = { active:'#27ae60', expired:'#e74c3c', disabled:'#999', maxed:'#e67e22' };
     const add = async () => {
       const c = code.trim().toUpperCase();
       if (!c || !val || isNaN(val)) { showToast('أكمل الحقول المطلوبة', '#e74c3c'); return; }
@@ -1532,8 +1545,13 @@
         isPercent, value:Number(val),
         label: lbl.trim()||`خصم ${val}${isPercent?'%':'₪'}`,
         minOrder: Number(minOrd)||0, id: newCoupon.id, usedCount:0,
+        maxUses: Number(maxUse)||0,
+        expiresAt: expiry||null,
+        category: couponCat!=='all'?couponCat:null,
+        disabled: false,
+        createdAt: new Date().toISOString(),
       }}));
-      setCode(''); setVal(''); setLbl(''); setMinOrd('');
+      setCode(''); setVal(''); setLbl(''); setMinOrd(''); setMaxUse(''); setExpiry(''); setCouponCat('all');
       showToast('تم إضافة الكوبون بنجاح');
     };
     const deleteCoupon = async (c, cp) => {
@@ -1544,7 +1562,17 @@
       setCoupons(prev=>{const n={...prev};delete n[c];return n;});
       showToast('تم حذف الكوبون','#e74c3c');
     };
-    const startEdit = (c, cp) => { setEditKey(c); setEditForm({ isPercent:cp.isPercent, value:String(cp.value), minOrder:String(cp.minOrder||0), label:cp.label||'' }); };
+    const toggleCoupon = (c) => {
+      setCoupons(prev=>({...prev,[c]:{...prev[c], disabled:!prev[c].disabled}}));
+      showToast(coupons[c].disabled?'✅ تم تفعيل الكوبون':'⏸️ تم تعطيل الكوبون');
+    };
+    const duplicateCoupon = (c, cp) => {
+      const newCode = c + '_COPY';
+      if (coupons[newCode]) { showToast('الكود المنسوخ موجود بالفعل','#e74c3c'); return; }
+      setCoupons(prev=>({...prev,[newCode]:{...cp, usedCount:0, disabled:false, createdAt:new Date().toISOString(), id:null}}));
+      showToast(`✅ تم نسخ الكوبون كـ ${newCode}`);
+    };
+    const startEdit = (c, cp) => { setEditKey(c); setEditForm({ isPercent:cp.isPercent, value:String(cp.value), minOrder:String(cp.minOrder||0), label:cp.label||'', maxUses:String(cp.maxUses||0), expiresAt:cp.expiresAt||'', category:cp.category||'all' }); };
     const saveEdit = async (c, cp) => {
       if (!editForm.value) return;
       const updates = { discount_value: Number(editForm.value), is_percent: editForm.isPercent, min_order: Number(editForm.minOrder)||0 };
@@ -1552,7 +1580,7 @@
         const { error } = await window._sb.from('coupons').update(updates).eq('id', cp.id);
         if (error) { showToast('❌ خطأ: '+error.message,'#e74c3c'); return; }
       }
-      setCoupons(prev=>({...prev,[c]:{...prev[c], isPercent:editForm.isPercent, value:Number(editForm.value), minOrder:Number(editForm.minOrder)||0, label:editForm.label||`خصم ${editForm.value}${editForm.isPercent?'%':'₪'}`}}));
+      setCoupons(prev=>({...prev,[c]:{...prev[c], isPercent:editForm.isPercent, value:Number(editForm.value), minOrder:Number(editForm.minOrder)||0, label:editForm.label||`خصم ${editForm.value}${editForm.isPercent?'%':'₪'}`, maxUses:Number(editForm.maxUses)||0, expiresAt:editForm.expiresAt||null, category:editForm.category!=='all'?editForm.category:null}}));
       setEditKey(null);
       showToast('✅ تم تعديل الكوبون');
     };
@@ -1561,31 +1589,97 @@
         style={{ padding:'10px 13px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D, outline:'none', ...extra }}
         onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
     );
+    // Stats
+    const allEntries = Object.entries(coupons);
+    const activeCount = allEntries.filter(([,cp])=>getCouponStatus(cp)==='active').length;
+    const expiredCount = allEntries.filter(([,cp])=>getCouponStatus(cp)==='expired').length;
+    const disabledCount = allEntries.filter(([,cp])=>getCouponStatus(cp)==='disabled').length;
+    const totalUsed = allEntries.reduce((s,[,cp])=>s+(cp.usedCount||0),0);
+    // Filtered coupons
+    const filteredCoupons = allEntries.filter(([c,cp])=>{
+      if (filterStatus!=='all' && getCouponStatus(cp)!==filterStatus) return false;
+      if (searchQ && !c.toLowerCase().includes(searchQ.toLowerCase()) && !(cp.label||'').includes(searchQ)) return false;
+      return true;
+    });
     return (
       <div>
         <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><PercentIcon size={22} color={D}/> إدارة الكوبونات</h1>
+
+        {/* ── إحصائيات الكوبونات ── */}
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))', gap:12, marginBottom:20 }}>
+          <div style={{ background:'#e8f5e9', borderRadius:14, padding:'14px 18px', textAlign:'center', border:'1.5px solid #c8e6c9' }}>
+            <div style={{ fontSize:22, fontWeight:900, color:'#27ae60' }}>{activeCount}</div>
+            <div style={{ fontSize:12, fontWeight:700, color:'#66bb6a' }}>كوبون فعّال</div>
+          </div>
+          <div style={{ background:'#fce4ec', borderRadius:14, padding:'14px 18px', textAlign:'center', border:'1.5px solid #f8bbd0' }}>
+            <div style={{ fontSize:22, fontWeight:900, color:'#e74c3c' }}>{expiredCount}</div>
+            <div style={{ fontSize:12, fontWeight:700, color:'#ef5350' }}>منتهي الصلاحية</div>
+          </div>
+          <div style={{ background:'#f5f5f5', borderRadius:14, padding:'14px 18px', textAlign:'center', border:'1.5px solid #e0e0e0' }}>
+            <div style={{ fontSize:22, fontWeight:900, color:'#999' }}>{disabledCount}</div>
+            <div style={{ fontSize:12, fontWeight:700, color:'#aaa' }}>معطّل</div>
+          </div>
+          <div style={{ background:T+'12', borderRadius:14, padding:'14px 18px', textAlign:'center', border:`1.5px solid ${T}30` }}>
+            <div style={{ fontSize:22, fontWeight:900, color:T }}>{totalUsed}</div>
+            <div style={{ fontSize:12, fontWeight:700, color:T }}>إجمالي الاستخدام</div>
+          </div>
+        </div>
+
+        {/* ── إضافة كوبون جديد ── */}
         <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
           <h2 style={{ fontSize:15, fontWeight:800, color:D, marginBottom:16 }}>إضافة كوبون جديد</h2>
           <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
-            {inp(code, setCode, 'كود الخصم (مثال: SAVE10)', { width:160, textTransform:'uppercase' })}
+            {inp(code, setCode, 'كود الخصم (مثال: SAVE10)', { width:150, textTransform:'uppercase' })}
             <select value={isPercent?'percent':'fixed'} onChange={e=>setIsPercent(e.target.value==='percent')} style={{ padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D, outline:'none', cursor:'pointer' }}>
               <option value="percent">نسبة مئوية %</option>
               <option value="fixed">قيمة ثابتة ₪</option>
             </select>
-            {inp(val, setVal, isPercent?'النسبة (1-100)':'القيمة بالشيكل', { width:140 })}
-            {inp(minOrd, setMinOrd, 'حد أدنى للطلب (₪)', { width:130 })}
-            {inp(lbl, setLbl, 'وصف الكوبون (اختياري)', { flex:1, minWidth:180 })}
+            {inp(val, setVal, isPercent?'النسبة (1-100)':'القيمة بالشيكل', { width:120 })}
+            {inp(minOrd, setMinOrd, 'حد أدنى (₪)', { width:100 })}
+            {inp(maxUse, setMaxUse, 'حد الاستخدام (0=لا حد)', { width:130 })}
+          </div>
+          <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end', marginTop:10 }}>
+            <div>
+              <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>تاريخ الانتهاء</label>
+              <input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)}
+                style={{ padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D, outline:'none' }}/>
+            </div>
+            <div>
+              <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>تصنيف (اختياري)</label>
+              <select value={couponCat} onChange={e=>setCouponCat(e.target.value)} style={{ padding:'10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, color:D, outline:'none', cursor:'pointer' }}>
+                <option value="all">جميع التصنيفات</option>
+                {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            {inp(lbl, setLbl, 'وصف الكوبون (اختياري)', { flex:1, minWidth:160 })}
             <button onClick={add} disabled={saving} style={{ background:saving?'#ccc':G, color:'#fff', border:'none', borderRadius:10, padding:'10px 22px', cursor:saving?'not-allowed':'pointer', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:700, display:'flex', alignItems:'center', gap:6, whiteSpace:'nowrap' }}>
               <PlusIcon size={15} color="#fff"/> {saving?'جاري الحفظ...':'إضافة'}
             </button>
           </div>
         </div>
+
+        {/* ── فلترة وبحث ── */}
         <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)' }}>
-          <h2 style={{ fontSize:15, fontWeight:800, color:D, marginBottom:16 }}>الكوبونات المتاحة ({Object.keys(coupons).length})</h2>
-          {Object.keys(coupons).length===0 && <p style={{ color:'#aaa', fontSize:14, textAlign:'center', padding:'20px 0' }}>لا توجد كوبونات — أضف واحداً!</p>}
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
+            <h2 style={{ fontSize:15, fontWeight:800, color:D, margin:0 }}>الكوبونات ({filteredCoupons.length})</h2>
+            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+              <input value={searchQ} onChange={e=>setSearchQ(e.target.value)} placeholder="بحث بالكود أو الوصف..."
+                style={{ padding:'8px 14px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:12, color:D, outline:'none', width:180 }}
+                onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+              {['all','active','expired','disabled','maxed'].map(s=>(
+                <button key={s} onClick={()=>setFilterStatus(s)} style={{ padding:'6px 12px', borderRadius:20, border:filterStatus===s?`1.5px solid ${s==='all'?G:statusColor[s]||G}`:'1.5px solid #e0e0e0', background:filterStatus===s?(s==='all'?G+'15':statusColor[s]+'15'):'#fff', color:filterStatus===s?(s==='all'?G:statusColor[s]):'#999', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700, cursor:'pointer' }}>
+                  {s==='all'?'الكل':statusLabel[s]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {filteredCoupons.length===0 && <p style={{ color:'#aaa', fontSize:14, textAlign:'center', padding:'20px 0' }}>لا توجد كوبونات مطابقة</p>}
           <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-            {Object.entries(coupons).map(([c,cp])=>(
-              <div key={c} style={{ background:'var(--surface2)', borderRadius:12, padding:'12px 18px', border:'1.5px dashed var(--border)' }}>
+            {filteredCoupons.map(([c,cp])=>{
+              const st = getCouponStatus(cp);
+              const stClr = statusColor[st];
+              return (
+              <div key={c} style={{ background:st==='disabled'?'#fafafa':'var(--surface2)', borderRadius:12, padding:'12px 18px', border:`1.5px dashed ${st==='disabled'?'#ddd':st==='expired'?'#f8bbd0':'var(--border)'}`, opacity:st==='disabled'?0.65:1, transition:'all 0.2s' }}>
                 {editKey===c ? (
                   <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'flex-end' }}>
                     <span style={{ background:G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1, alignSelf:'center' }}>{c}</span>
@@ -1593,25 +1687,48 @@
                       <option value="percent">نسبة %</option>
                       <option value="fixed">ثابت ₪</option>
                     </select>
-                    <input value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} placeholder="القيمة" style={{ width:80, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
-                    <input value={editForm.minOrder} onChange={e=>setEditForm(f=>({...f,minOrder:e.target.value}))} placeholder="حد أدنى" style={{ width:80, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <input value={editForm.value} onChange={e=>setEditForm(f=>({...f,value:e.target.value}))} placeholder="القيمة" style={{ width:70, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <input value={editForm.minOrder} onChange={e=>setEditForm(f=>({...f,minOrder:e.target.value}))} placeholder="حد أدنى" style={{ width:70, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <input value={editForm.maxUses} onChange={e=>setEditForm(f=>({...f,maxUses:e.target.value}))} placeholder="حد استخدام" style={{ width:80, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <input type="datetime-local" value={editForm.expiresAt||''} onChange={e=>setEditForm(f=>({...f,expiresAt:e.target.value}))} style={{ padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                    <select value={editForm.category||'all'} onChange={e=>setEditForm(f=>({...f,category:e.target.value}))} style={{ padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12 }}>
+                      <option value="all">جميع التصنيفات</option>
+                      {window.CATEGORIES.filter(ct=>ct.id!=='all').map(ct=><option key={ct.id} value={ct.id}>{ct.name}</option>)}
+                    </select>
                     <button onClick={()=>saveEdit(c,cp)} style={{ background:G, color:'#fff', border:'none', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>حفظ</button>
                     <button onClick={()=>setEditKey(null)} style={{ background:'#f5f5f5', color:'#888', border:'1px solid #e0e0e0', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>إلغاء</button>
                   </div>
                 ) : (
-                  <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-                    <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-                      <span style={{ background:G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1 }}>{c}</span>
-                      <div>
-                        <div style={{ fontWeight:700, fontSize:14, color:D }}>{cp.label}{cp.targetUser?` · 🎯 ${cp.targetUser}`:''}</div>
-                        <div style={{ fontSize:12, color:'#aaa' }}>
-                          {cp.isPercent?`${cp.value}% خصم`:`₪${cp.value} خصم ثابت`}
-                          {cp.minOrder>0?` · حد أدنى ₪${cp.minOrder}`:''}
-                          {cp.usedCount>0?` · استُخدم ${cp.usedCount} مرة`:''}
+                  <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
+                    <div style={{ display:'flex', alignItems:'center', gap:14, flex:1, minWidth:0 }}>
+                      <span style={{ background:st==='disabled'?'#ccc':G, color:'#fff', borderRadius:8, padding:'5px 12px', fontWeight:900, fontSize:14, letterSpacing:1, flexShrink:0 }}>{c}</span>
+                      <div style={{ minWidth:0 }}>
+                        <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
+                          {cp.label}
+                          {cp.targetUser && <span style={{ fontSize:11, color:T, background:T+'12', borderRadius:10, padding:'1px 8px' }}>🎯 {cp.targetUser}</span>}
+                          <span style={{ fontSize:10, fontWeight:800, color:stClr, background:stClr+'18', borderRadius:10, padding:'2px 8px' }}>{statusLabel[st]}</span>
                         </div>
+                        <div style={{ fontSize:12, color:'#aaa', display:'flex', flexWrap:'wrap', gap:6 }}>
+                          <span>{cp.isPercent?`${cp.value}% خصم`:`₪${cp.value} خصم ثابت`}</span>
+                          {cp.minOrder>0 && <span>· حد أدنى ₪{cp.minOrder}</span>}
+                          {cp.maxUses>0 && <span>· {cp.usedCount||0}/{cp.maxUses} استخدام</span>}
+                          {!cp.maxUses && cp.usedCount>0 && <span>· استُخدم {cp.usedCount} مرة</span>}
+                          {cp.expiresAt && <span>· ينتهي {new Date(cp.expiresAt).toLocaleDateString('ar')}</span>}
+                          {cp.category && <span>· تصنيف: {window.CATEGORIES.find(ct=>ct.id===cp.category)?.name||cp.category}</span>}
+                          {cp.createdAt && <span>· أُنشئ {new Date(cp.createdAt).toLocaleDateString('ar')}</span>}
+                        </div>
+                        {cp.maxUses>0 && <div style={{ marginTop:4, height:4, background:'#eee', borderRadius:2, overflow:'hidden', width:120 }}>
+                          <div style={{ height:'100%', borderRadius:2, background:((cp.usedCount||0)/cp.maxUses)>0.8?'#e74c3c':G, width:`${Math.min(((cp.usedCount||0)/cp.maxUses)*100,100)}%`, transition:'width 0.3s' }}/>
+                        </div>}
                       </div>
                     </div>
-                    <div style={{ display:'flex', gap:6 }}>
+                    <div style={{ display:'flex', gap:5, flexShrink:0 }}>
+                      <button onClick={()=>toggleCoupon(c)} title={cp.disabled?'تفعيل':'تعطيل'} style={{ background:cp.disabled?'#e8f5e9':'#f5f5f5', border:`1px solid ${cp.disabled?'#c8e6c9':'#e0e0e0'}`, borderRadius:8, padding:'7px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:cp.disabled?'#27ae60':'#999', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700 }}>
+                        {cp.disabled?'▶ تفعيل':'⏸ تعطيل'}
+                      </button>
+                      <button onClick={()=>duplicateCoupon(c,cp)} title="نسخ" style={{ background:'#e3f2fd', border:'none', borderRadius:8, padding:'7px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:'#1976d2', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700 }}>
+                        📋 نسخ
+                      </button>
                       <button onClick={()=>startEdit(c,cp)} style={{ background:T+'18', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:T, fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>
                         <PencilIcon size={13} color={T}/> تعديل
                       </button>
@@ -1622,7 +1739,8 @@
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1968,6 +2086,39 @@
             <div>
               <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><TagIcon size={22} color={D}/> إدارة العروض</h1>
 
+              {/* ── ملخص العروض ── */}
+              {(()=>{
+                const flashActive = products.filter(p=>p.flashDeal).length;
+                const bulkDeals = lsGet('tq_bulk_deals', []);
+                const targetedOffers = lsGet('tq_targeted_offers', []);
+                const scheduledOffers = lsGet('tq_scheduled_offers', []);
+                const discountedProducts = products.filter(p=>p.discount>0).length;
+                return (
+                  <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))', gap:12, marginBottom:24 }}>
+                    <div style={{ background:'#fff3e0', borderRadius:14, padding:'14px 16px', textAlign:'center', border:'1.5px solid #ffe0b2' }}>
+                      <div style={{ fontSize:22, fontWeight:900, color:'#e67e22' }}>{flashActive}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:'#f39c12' }}>⚡ فلاش نشط</div>
+                    </div>
+                    <div style={{ background:'#e3f2fd', borderRadius:14, padding:'14px 16px', textAlign:'center', border:'1.5px solid #bbdefb' }}>
+                      <div style={{ fontSize:22, fontWeight:900, color:'#1976d2' }}>{bulkDeals.length}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:'#42a5f5' }}>📦 عرض كمية</div>
+                    </div>
+                    <div style={{ background:T+'12', borderRadius:14, padding:'14px 16px', textAlign:'center', border:`1.5px solid ${T}30` }}>
+                      <div style={{ fontSize:22, fontWeight:900, color:T }}>{targetedOffers.length}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:T }}>🎯 عرض مستهدف</div>
+                    </div>
+                    <div style={{ background:'#f3e5f5', borderRadius:14, padding:'14px 16px', textAlign:'center', border:'1.5px solid #e1bee7' }}>
+                      <div style={{ fontSize:22, fontWeight:900, color:'#8e44ad' }}>{scheduledOffers.filter(s=>new Date(s.endDate)>new Date()).length}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:'#9c27b0' }}>📅 عرض مجدول</div>
+                    </div>
+                    <div style={{ background:'#e8f5e9', borderRadius:14, padding:'14px 16px', textAlign:'center', border:'1.5px solid #c8e6c9' }}>
+                      <div style={{ fontSize:22, fontWeight:900, color:'#27ae60' }}>{discountedProducts}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:'#66bb6a' }}>🏷️ منتج بخصم</div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* ── عروض الفلاش (24 ساعة) ── */}
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>⚡ عروض الفلاش</h2>
@@ -2013,28 +2164,192 @@
                       const remaining=p.flashEndsAt?Math.max(0,new Date(p.flashEndsAt)-Date.now()):0;
                       const hrs=Math.floor(remaining/3600000); const mins=Math.floor((remaining%3600000)/60000);
                       const expired=remaining<=0;
+                      const pct = p.flashEndsAt ? Math.max(0, Math.min(100, (remaining / (24*3600*1000)) * 100)) : 0;
                       return (
-                        <div key={p.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:expired?'#fce4ec':'#fff3e0', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${expired?'#ef9a9a':'#ffe0b2'}` }}>
-                          <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                        <div key={p.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:expired?'#fce4ec':'#fff3e0', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${expired?'#ef9a9a':'#ffe0b2'}`, flexWrap:'wrap', gap:8 }}>
+                          <div style={{ display:'flex', alignItems:'center', gap:12, flex:1, minWidth:0 }}>
                             <span style={{ fontSize:22 }}>⚡</span>
-                            <div>
+                            <div style={{ flex:1, minWidth:0 }}>
                               <div style={{ fontWeight:700, fontSize:14, color:D }}>{p.name}</div>
                               <div style={{ fontSize:12, color:expired?'#e74c3c':'#e67e22', fontWeight:600 }}>
                                 {expired?'انتهى العرض':`متبقي ${hrs} ساعة و ${mins} دقيقة`}
                                 {p.discount>0&&` · خصم ${p.discount}%`}
                               </div>
+                              {!expired && <div style={{ marginTop:4, height:4, background:'#ffe0b2', borderRadius:2, overflow:'hidden', width:'100%', maxWidth:200 }}>
+                                <div style={{ height:'100%', borderRadius:2, background:pct<20?'#e74c3c':'#f39c12', width:`${pct}%`, transition:'width 0.5s' }}/>
+                              </div>}
                             </div>
                           </div>
-                          <button onClick={async()=>{
-                            await window._sb.from('products').update({flash_deal:false,flash_ends_at:null}).eq('id',p.id);
-                            setProducts(prev=>prev.map(x=>x.id===p.id?{...x,flashDeal:false,flashEndsAt:null}:x));
-                            showToast(`تم إلغاء عرض الفلاش لـ ${p.name}`,'#e74c3c');
-                          }} style={{ background:'#e74c3c', color:'#fff', border:'none', borderRadius:8, padding:'7px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>إلغاء</button>
+                          <div style={{ display:'flex', gap:6 }}>
+                            {!expired && <button onClick={async()=>{
+                              const newEnds=new Date(new Date(p.flashEndsAt).getTime()+6*3600*1000).toISOString();
+                              await window._sb.from('products').update({flash_ends_at:newEnds}).eq('id',p.id);
+                              setProducts(prev=>prev.map(x=>x.id===p.id?{...x,flashEndsAt:newEnds}:x));
+                              showToast(`⏱️ تم تمديد العرض 6 ساعات لـ ${p.name}`);
+                            }} style={{ background:'#fff8e1', color:'#f39c12', border:'1.5px solid #ffe082', borderRadius:8, padding:'7px 12px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>⏱ +6س</button>}
+                            {!expired && <button onClick={async()=>{
+                              const newDisc = Math.min((p.discount||0)+5, 90);
+                              await window._sb.from('products').update({discount:newDisc}).eq('id',p.id);
+                              setProducts(prev=>prev.map(x=>x.id===p.id?{...x,discount:newDisc}:x));
+                              showToast(`📉 تم زيادة خصم ${p.name} إلى ${newDisc}%`);
+                            }} style={{ background:'#e8f5e9', color:'#27ae60', border:'1.5px solid #c8e6c9', borderRadius:8, padding:'7px 12px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>📉 +5%</button>}
+                            <button onClick={async()=>{
+                              await window._sb.from('products').update({flash_deal:false,flash_ends_at:null}).eq('id',p.id);
+                              setProducts(prev=>prev.map(x=>x.id===p.id?{...x,flashDeal:false,flashEndsAt:null}:x));
+                              showToast(`تم إلغاء عرض الفلاش لـ ${p.name}`,'#e74c3c');
+                            }} style={{ background:'#e74c3c', color:'#fff', border:'none', borderRadius:8, padding:'7px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>إلغاء</button>
+                          </div>
                         </div>
                       );
                     })}
                   </div>
                 ) : <div style={{ textAlign:'center', padding:'20px', color:'#bbb', fontSize:14 }}>لا توجد عروض فلاش نشطة</div>}
+              </div>
+
+              {/* ── عروض مجدولة ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>📅 عروض مجدولة</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>جدول عروض مسبقاً بتاريخ بداية ونهاية. العرض يبدأ ويتوقف تلقائياً.</div>
+                {(()=>{
+                  const scheduled = lsGet('tq_scheduled_offers', []);
+                  const saveSched = (s) => lsSet('tq_scheduled_offers', s);
+                  return (
+                    <div>
+                      <div style={{ background:'var(--surface2)', borderRadius:12, padding:16, marginBottom:16 }}>
+                        <h3 style={{ fontSize:14, fontWeight:700, color:D, marginBottom:12 }}>إضافة عرض مجدول</h3>
+                        <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
+                          <div style={{ flex:1, minWidth:160 }}>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>عنوان العرض</label>
+                            <input id="sched-title" placeholder="مثل: عرض نهاية الأسبوع" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نسبة الخصم %</label>
+                            <input id="sched-disc" type="number" min="1" max="90" defaultValue="15" style={{ width:80, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>التصنيف</label>
+                            <select id="sched-cat" style={{ padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}>
+                              <option value="all">جميع التصنيفات</option>
+                              {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>يبدأ</label>
+                            <input id="sched-start" type="datetime-local" style={{ padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                          </div>
+                          <div>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>ينتهي</label>
+                            <input id="sched-end" type="datetime-local" style={{ padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                          </div>
+                          <button onClick={()=>{
+                            const title=document.getElementById('sched-title').value.trim();
+                            const disc=Number(document.getElementById('sched-disc').value)||15;
+                            const cat=document.getElementById('sched-cat').value;
+                            const startDate=document.getElementById('sched-start').value;
+                            const endDate=document.getElementById('sched-end').value;
+                            if(!title){showToast('أدخل عنوان العرض','#e74c3c');return;}
+                            if(!startDate||!endDate){showToast('حدد تاريخ البداية والنهاية','#e74c3c');return;}
+                            if(new Date(endDate)<=new Date(startDate)){showToast('تاريخ النهاية يجب أن يكون بعد البداية','#e74c3c');return;}
+                            const newOffer={id:Date.now(),title,disc,cat,startDate,endDate,enabled:true,createdAt:new Date().toISOString()};
+                            saveSched([...scheduled,newOffer]);
+                            showToast('✅ تم جدولة العرض بنجاح');
+                            document.getElementById('sched-title').value='';
+                            setTab('offers');
+                          }} style={{ background:'#8e44ad', color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                            📅 جدولة
+                          </button>
+                        </div>
+                      </div>
+                      {scheduled.length>0 ? (
+                        <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                          {scheduled.map(s=>{
+                            const now=new Date();
+                            const start=new Date(s.startDate);
+                            const end=new Date(s.endDate);
+                            const isActive=now>=start&&now<=end&&s.enabled;
+                            const isPast=now>end;
+                            const isFuture=now<start;
+                            const stColor=isPast?'#999':isActive?'#27ae60':isFuture?'#1976d2':'#e67e22';
+                            const stText=isPast?'انتهى':isActive?'نشط الآن':isFuture?'قادم':'معطّل';
+                            return (
+                              <div key={s.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:isActive?'#e8f5e9':isPast?'#f5f5f5':'#e3f2fd', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${stColor}30`, opacity:isPast?0.6:1, flexWrap:'wrap', gap:8 }}>
+                                <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
+                                  <span style={{ fontSize:20 }}>📅</span>
+                                  <div style={{ minWidth:0 }}>
+                                    <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6 }}>
+                                      {s.title}
+                                      <span style={{ fontSize:10, fontWeight:800, color:stColor, background:stColor+'18', borderRadius:10, padding:'2px 8px' }}>{stText}</span>
+                                    </div>
+                                    <div style={{ fontSize:11, color:'#888', marginTop:2 }}>
+                                      خصم {s.disc}%
+                                      {s.cat!=='all'&&` · ${window.CATEGORIES.find(c=>c.id===s.cat)?.name||s.cat}`}
+                                      {` · من ${new Date(s.startDate).toLocaleDateString('ar')} إلى ${new Date(s.endDate).toLocaleDateString('ar')}`}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div style={{ display:'flex', gap:6, flexShrink:0 }}>
+                                  {!isPast && <button onClick={()=>{
+                                    const updated=scheduled.map(x=>x.id===s.id?{...x,enabled:!x.enabled}:x);
+                                    saveSched(updated); setTab('offers');
+                                    showToast(s.enabled?'⏸ تم تعطيل العرض':'▶ تم تفعيل العرض');
+                                  }} style={{ background:s.enabled?'#f5f5f5':'#e8f5e9', border:`1px solid ${s.enabled?'#e0e0e0':'#c8e6c9'}`, borderRadius:8, padding:'6px 12px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700, color:s.enabled?'#999':'#27ae60' }}>
+                                    {s.enabled?'⏸ تعطيل':'▶ تفعيل'}
+                                  </button>}
+                                  <button onClick={()=>{ saveSched(scheduled.filter(x=>x.id!==s.id)); showToast('تم حذف العرض المجدول','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><TrashIcon size={13} color="#e74c3c"/></button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : <div style={{ textAlign:'center', padding:'16px', color:'#bbb', fontSize:14 }}>لا توجد عروض مجدولة</div>}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* ── خصومات جماعية سريعة ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🏷️ خصم جماعي سريع</h2>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>طبّق خصم فوري على جميع منتجات تصنيف معين أو جميع المنتجات.</div>
+                <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end' }}>
+                  <div>
+                    <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>التصنيف</label>
+                    <select id="mass-cat" style={{ padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}>
+                      <option value="all">جميع المنتجات</option>
+                      {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name} ({products.filter(p=>p.category===c.id).length})</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نسبة الخصم %</label>
+                    <input id="mass-disc" type="number" min="0" max="90" defaultValue="10" style={{ width:80, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                  </div>
+                  <button onClick={async()=>{
+                    const cat=document.getElementById('mass-cat').value;
+                    const disc=Number(document.getElementById('mass-disc').value)||0;
+                    const targets = cat==='all' ? products : products.filter(p=>p.category===cat);
+                    if(!targets.length){showToast('لا توجد منتجات للتحديث','#e74c3c');return;}
+                    for(const p of targets){
+                      await window._sb.from('products').update({discount:disc}).eq('id',p.id);
+                    }
+                    setProducts(prev=>prev.map(p=>(cat==='all'||p.category===cat)?{...p,discount:disc}:p));
+                    const catName=cat==='all'?'جميع المنتجات':window.CATEGORIES.find(c=>c.id===cat)?.name||cat;
+                    showToast(`✅ تم تطبيق خصم ${disc}% على ${targets.length} منتج (${catName})`);
+                    if(disc>0) sendBroadcast(`🔥 خصم ${disc}% على ${catName}! سارعوا بالطلب!`);
+                  }} style={{ background:G, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                    🏷️ تطبيق الخصم
+                  </button>
+                  <button onClick={async()=>{
+                    const cat=document.getElementById('mass-cat').value;
+                    const targets = cat==='all' ? products : products.filter(p=>p.category===cat);
+                    for(const p of targets){
+                      await window._sb.from('products').update({discount:0}).eq('id',p.id);
+                    }
+                    setProducts(prev=>prev.map(p=>(cat==='all'||p.category===cat)?{...p,discount:0}:p));
+                    showToast(`🔄 تم إزالة الخصم عن ${targets.length} منتج`);
+                  }} style={{ background:'#fce4ec', color:'#e74c3c', border:'1.5px solid #f8bbd0', borderRadius:10, padding:'9px 16px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
+                    ✖ إزالة الخصم
+                  </button>
+                </div>
               </div>
 
               {/* ── عروض الكميات ── */}
@@ -2043,24 +2358,43 @@
                 <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "اشتري X واحصل على خصم" للتصنيفات.</div>
                 {(()=>{
                   const bulkDeals = lsGet('tq_bulk_deals', [
-                    { id:1, emoji:'🥬', cat:'produce',   minQty:3, title:'اشترِ 3 خضار وفّر 10%',  discPct:10, color:'#96cb3f' },
-                    { id:2, emoji:'🍿', cat:'snacks',    minQty:2, title:'مسليَّان بسعر واحد + خصم', discPct:50, color:'#ffa726' },
-                    { id:3, emoji:'🥤', cat:'beverages', minQty:4, title:'4 مشروبات بسعر 3',       discPct:25, color:'#42a5f5' },
+                    { id:1, emoji:'🥬', cat:'produce',   minQty:3, title:'اشترِ 3 خضار وفّر 10%',  discPct:10, color:'#96cb3f', enabled:true },
+                    { id:2, emoji:'🍿', cat:'snacks',    minQty:2, title:'مسليَّان بسعر واحد + خصم', discPct:50, color:'#ffa726', enabled:true },
+                    { id:3, emoji:'🥤', cat:'beverages', minQty:4, title:'4 مشروبات بسعر 3',       discPct:25, color:'#42a5f5', enabled:true },
                   ]);
                   const saveBulk = (deals) => lsSet('tq_bulk_deals', deals);
+                  const emojis={produce:'🥬',dairy:'🥛',snacks:'🍿',beverages:'🥤',bakery:'🍞',meat:'🍗',grains:'🌾'};
+                  const colors={produce:'#96cb3f',dairy:'#7cb342',snacks:'#ffa726',beverages:'#42a5f5',bakery:'#ff8f00',meat:'#ef5350',grains:'#8d6e63'};
                   return (
                     <div>
                       <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:16 }}>
                         {bulkDeals.map(d=>(
-                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.color+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.color}30` }}>
-                            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.enabled===false?'#f9f9f9':d.color+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.enabled===false?'#e0e0e0':d.color+'30'}`, opacity:d.enabled===false?0.6:1, flexWrap:'wrap', gap:8 }}>
+                            <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
                               <span style={{ fontSize:22 }}>{d.emoji}</span>
-                              <div>
-                                <div style={{ fontWeight:700, fontSize:14, color:D }}>{d.title}</div>
+                              <div style={{ minWidth:0 }}>
+                                <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6 }}>
+                                  {d.title}
+                                  {d.enabled===false && <span style={{ fontSize:10, fontWeight:800, color:'#999', background:'#eee', borderRadius:10, padding:'2px 8px' }}>معطّل</span>}
+                                </div>
                                 <div style={{ fontSize:12, color:'#888' }}>التصنيف: {window.CATEGORIES.find(c=>c.id===d.cat)?.name||d.cat} · الحد الأدنى: {d.minQty} قطع · خصم: {d.discPct}%</div>
                               </div>
                             </div>
-                            <button onClick={()=>{ const updated=bulkDeals.filter(x=>x.id!==d.id); saveBulk(updated); showToast('تم حذف العرض','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'7px 12px', cursor:'pointer' }}><TrashIcon size={14} color="#e74c3c"/></button>
+                            <div style={{ display:'flex', gap:5, flexShrink:0 }}>
+                              <button onClick={()=>{ const updated=bulkDeals.map(x=>x.id===d.id?{...x,enabled:x.enabled===false?true:false}:x); saveBulk(updated); showToast(d.enabled===false?'▶ تم تفعيل العرض':'⏸ تم تعطيل العرض'); setTab('offers'); }}
+                                style={{ background:d.enabled===false?'#e8f5e9':'#f5f5f5', border:`1px solid ${d.enabled===false?'#c8e6c9':'#e0e0e0'}`, borderRadius:8, padding:'6px 10px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700, color:d.enabled===false?'#27ae60':'#999' }}>
+                                {d.enabled===false?'▶':'⏸'}
+                              </button>
+                              <button onClick={()=>{
+                                const newTitle=prompt('عنوان العرض الجديد:',d.title);
+                                if(!newTitle) return;
+                                const newQty=prompt('الحد الأدنى للكمية:',d.minQty);
+                                const newDisc=prompt('نسبة الخصم %:',d.discPct);
+                                const updated=bulkDeals.map(x=>x.id===d.id?{...x,title:newTitle,minQty:Number(newQty)||d.minQty,discPct:Number(newDisc)||d.discPct}:x);
+                                saveBulk(updated); showToast('✅ تم تعديل العرض'); setTab('offers');
+                              }} style={{ background:T+'18', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><PencilIcon size={13} color={T}/></button>
+                              <button onClick={()=>{ const updated=bulkDeals.filter(x=>x.id!==d.id); saveBulk(updated); showToast('تم حذف العرض','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><TrashIcon size={14} color="#e74c3c"/></button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2091,10 +2425,7 @@
                             const disc=Number(document.getElementById('bulk-disc').value)||10;
                             const title=document.getElementById('bulk-title').value.trim();
                             if(!title){showToast('أدخل عنوان العرض','#e74c3c');return;}
-                            const catInfo=window.CATEGORIES.find(c=>c.id===cat);
-                            const emojis={produce:'🥬',dairy:'🥛',snacks:'🍿',beverages:'🥤',bakery:'🍞',meat:'🍗',grains:'🌾'};
-                            const colors={produce:'#96cb3f',dairy:'#7cb342',snacks:'#ffa726',beverages:'#42a5f5',bakery:'#ff8f00',meat:'#ef5350',grains:'#8d6e63'};
-                            const newDeal={id:Date.now(),emoji:emojis[cat]||'📦',cat,minQty:qty,title,discPct:disc,color:colors[cat]||G};
+                            const newDeal={id:Date.now(),emoji:emojis[cat]||'📦',cat,minQty:qty,title,discPct:disc,color:colors[cat]||G,enabled:true};
                             const updated=[...bulkDeals,newDeal];
                             saveBulk(updated);
                             showToast('✅ تم إضافة عرض الكمية');
@@ -2120,34 +2451,52 @@
                   return (
                     <div>
                       <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end', marginBottom:16 }}>
-                        <div style={{ flex:1, minWidth:160 }}>
+                        <div style={{ flex:1, minWidth:140 }}>
                           <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>اسم/معرّف المستخدم</label>
                           <input id="target-user" placeholder="البريد أو الاسم" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                         </div>
-                        <div style={{ width:130 }}>
+                        <div style={{ width:110 }}>
                           <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>كود الخصم</label>
                           <input id="target-code" placeholder="VIP20" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, textTransform:'uppercase' }}/>
                         </div>
-                        <div style={{ width:100 }}>
-                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>قيمة الخصم %</label>
+                        <div style={{ width:80 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>خصم %</label>
                           <input id="target-disc" type="number" min="1" max="90" defaultValue="20" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                         </div>
-                        <div style={{ width:100 }}>
-                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نقاط إضافية</label>
+                        <div style={{ width:80 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نقاط</label>
                           <input id="target-points" type="number" min="0" defaultValue="0" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>
+                        <div style={{ width:90 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>حد أدنى ₪</label>
+                          <input id="target-min" type="number" min="0" defaultValue="0" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>
+                        <div>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>ينتهي</label>
+                          <input id="target-expiry" type="date" style={{ padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:12 }}/>
+                        </div>
+                        <div>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>تصنيف</label>
+                          <select id="target-cat" style={{ padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:12 }}>
+                            <option value="all">الكل</option>
+                            {window.CATEGORIES.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
                         </div>
                         <button onClick={async()=>{
                           const user=document.getElementById('target-user').value.trim();
                           const code=document.getElementById('target-code').value.trim().toUpperCase();
                           const disc=Number(document.getElementById('target-disc').value)||20;
                           const pts=Number(document.getElementById('target-points').value)||0;
+                          const minOrder=Number(document.getElementById('target-min').value)||0;
+                          const expiryVal=document.getElementById('target-expiry').value;
+                          const catVal=document.getElementById('target-cat').value;
                           if(!user||!code){showToast('أكمل بيانات المستخدم والكود','#e74c3c');return;}
                           // إضافة الكوبون
-                          const couponData={ code, discount_value:disc, is_percent:true, min_order:0 };
+                          const couponData={ code, discount_value:disc, is_percent:true, min_order:minOrder };
                           const {data:newCp,error}=await window._sb.from('coupons').insert(couponData).select().single();
                           if(error){showToast('❌ خطأ: '+error.message,'#e74c3c');return;}
-                          setCoupons(prev=>({...prev,[code]:{isPercent:true,value:disc,label:`عرض خاص لـ ${user}`,minOrder:0,id:newCp.id,usedCount:0,targetUser:user}}));
-                          const offer={id:Date.now(),user,code,disc,pts,date:new Date().toISOString()};
+                          setCoupons(prev=>({...prev,[code]:{isPercent:true,value:disc,label:`عرض خاص لـ ${user}`,minOrder,id:newCp.id,usedCount:0,targetUser:user,maxUses:1,expiresAt:expiryVal?new Date(expiryVal).toISOString():null,category:catVal!=='all'?catVal:null,disabled:false,createdAt:new Date().toISOString()}}));
+                          const offer={id:Date.now(),user,code,disc,pts,minOrder,expiry:expiryVal||null,cat:catVal,date:new Date().toISOString()};
                           const updated=[...targetedOffers,offer];
                           saveOffers(updated);
                           if(pts>0) sendBroadcast(`🎁 مبروك ${user}! حصلت على ${pts} نقطة إضافية + كوبون ${code} بخصم ${disc}%`);
@@ -2162,18 +2511,30 @@
                       {targetedOffers.length>0 && (
                         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                           <h3 style={{ fontSize:14, fontWeight:700, color:D }}>العروض المرسلة ({targetedOffers.length})</h3>
-                          {targetedOffers.slice(-10).reverse().map(o=>(
-                            <div key={o.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:T+'08', borderRadius:10, padding:'10px 14px', border:`1px solid ${T}20` }}>
+                          {targetedOffers.slice(-15).reverse().map(o=>{
+                            const isExpired = o.expiry && new Date(o.expiry) < new Date();
+                            return (
+                            <div key={o.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:isExpired?'#f5f5f5':T+'08', borderRadius:10, padding:'10px 14px', border:`1px solid ${isExpired?'#e0e0e0':T+'20'}`, opacity:isExpired?0.6:1 }}>
                               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                                 <span style={{ fontSize:16 }}>🎯</span>
                                 <div>
-                                  <div style={{ fontSize:13, fontWeight:700, color:D }}>{o.user} — كود: <span style={{ color:G, letterSpacing:1 }}>{o.code}</span></div>
-                                  <div style={{ fontSize:11, color:'#888' }}>خصم {o.disc}%{o.pts>0?` + ${o.pts} نقطة`:''} · {new Date(o.date).toLocaleDateString('ar')}</div>
+                                  <div style={{ fontSize:13, fontWeight:700, color:D, display:'flex', alignItems:'center', gap:6 }}>
+                                    {o.user} — كود: <span style={{ color:G, letterSpacing:1 }}>{o.code}</span>
+                                    {isExpired && <span style={{ fontSize:10, color:'#e74c3c', background:'#fce4ec', borderRadius:8, padding:'1px 6px' }}>منتهي</span>}
+                                  </div>
+                                  <div style={{ fontSize:11, color:'#888' }}>
+                                    خصم {o.disc}%{o.pts>0?` + ${o.pts} نقطة`:''}
+                                    {o.minOrder>0?` · حد أدنى ₪${o.minOrder}`:''}
+                                    {o.expiry?` · ينتهي ${new Date(o.expiry).toLocaleDateString('ar')}`:''}
+                                    {o.cat&&o.cat!=='all'?` · ${window.CATEGORIES.find(c=>c.id===o.cat)?.name||o.cat}`:''}
+                                    {` · ${new Date(o.date).toLocaleDateString('ar')}`}
+                                  </div>
                                 </div>
                               </div>
                               <button onClick={()=>{ saveOffers(targetedOffers.filter(x=>x.id!==o.id)); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:6, padding:'5px 10px', cursor:'pointer' }}><TrashIcon size={12} color="#e74c3c"/></button>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
