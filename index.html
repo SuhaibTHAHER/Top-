@@ -2453,17 +2453,89 @@
               {/* ── عروض خاصة لأشخاص ── */}
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)' }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🎯 عروض مستهدفة</h2>
-                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أرسل كوبونات خاصة لمستخدمين محددين عبر إشعار مباشر.</div>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>اختر عميل من القائمة وأرسل له كوبون خاص عبر إشعار مباشر.</div>
                 {(()=>{
                   const targetedOffers = lsGet('tq_targeted_offers', []);
                   const saveOffers = (o) => lsSet('tq_targeted_offers', o);
+                  // بناء قائمة العملاء من الطلبات
+                  const customerMap = {};
+                  (orders||[]).forEach(o => {
+                    const key = o.user_id || o.user_name || 'unknown';
+                    if (key === 'guest' || key === 'unknown') return;
+                    if (!customerMap[key]) customerMap[key] = { id:o.user_id, name:o.user_name||'', phone:o.user_phone||'', orders:0, totalSpent:0, lastOrder:null };
+                    customerMap[key].orders++;
+                    customerMap[key].totalSpent += Number(o.total)||0;
+                    const oDate = new Date(o.date||o.created_at);
+                    if (!customerMap[key].lastOrder || oDate > customerMap[key].lastOrder) customerMap[key].lastOrder = oDate;
+                  });
+                  const customers = Object.values(customerMap).sort((a,b)=>b.totalSpent-a.totalSpent);
                   return (
                     <div>
-                      <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end', marginBottom:16 }}>
-                        <div style={{ flex:1, minWidth:140 }}>
-                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>اسم/معرّف المستخدم</label>
-                          <input id="target-user" placeholder="البريد أو الاسم" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                      {/* قائمة العملاء */}
+                      {customers.length > 0 && (
+                        <div style={{ background:'var(--surface2)', borderRadius:12, padding:16, marginBottom:16 }}>
+                          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
+                            <h3 style={{ fontSize:14, fontWeight:700, color:D, margin:0 }}>👥 العملاء المسجلين ({customers.length})</h3>
+                            <input id="target-search-customers" placeholder="بحث بالاسم أو الهاتف..." style={{ padding:'6px 12px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12, width:180, outline:'none' }}
+                              onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}
+                              onChange={e=>{
+                                const q=e.target.value.trim().toLowerCase();
+                                document.querySelectorAll('[data-customer-row]').forEach(el=>{
+                                  const name=(el.getAttribute('data-customer-name')||'').toLowerCase();
+                                  const phone=(el.getAttribute('data-customer-phone')||'').toLowerCase();
+                                  el.style.display=(!q||name.includes(q)||phone.includes(q))?'':'none';
+                                });
+                              }}/>
+                          </div>
+                          <div style={{ maxHeight:220, overflowY:'auto', display:'flex', flexDirection:'column', gap:6 }}>
+                            {customers.map((c,i)=>(
+                              <div key={c.id||i} data-customer-row="" data-customer-name={c.name} data-customer-phone={c.phone}
+                                onClick={()=>{
+                                  document.getElementById('target-user-id').value=c.id||'';
+                                  document.getElementById('target-user-name').value=c.name;
+                                  document.getElementById('target-user-display').textContent=`${c.name}${c.phone?' · '+c.phone:''}`;
+                                  document.getElementById('target-user-display').style.display='flex';
+                                }}
+                                style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'8px 12px', borderRadius:10, cursor:'pointer', transition:'all 0.15s', border:'1.5px solid transparent' }}
+                                onMouseEnter={e=>{e.currentTarget.style.background=T+'12';e.currentTarget.style.borderColor=T+'40';}}
+                                onMouseLeave={e=>{e.currentTarget.style.background='';e.currentTarget.style.borderColor='transparent';}}>
+                                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                                  <div style={{ width:32, height:32, borderRadius:'50%', background:`linear-gradient(135deg,${G},${T})`, display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:13, fontWeight:900, flexShrink:0 }}>
+                                    {(c.name||'?')[0]}
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize:13, fontWeight:700, color:D }}>{c.name||'بدون اسم'}</div>
+                                    <div style={{ fontSize:11, color:'#888' }}>{c.phone||'—'} · {c.orders} طلب · ₪{c.totalSpent.toFixed(0)}</div>
+                                  </div>
+                                </div>
+                                <div style={{ fontSize:11, color:'#aaa', textAlign:'left', flexShrink:0 }}>
+                                  {c.lastOrder ? c.lastOrder.toLocaleDateString('ar') : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
+                      )}
+
+                      {/* العميل المختار + نموذج العرض */}
+                      <input type="hidden" id="target-user-id"/>
+                      <input type="hidden" id="target-user-name"/>
+                      <div id="target-user-display" style={{ display:'none', alignItems:'center', gap:8, padding:'10px 14px', background:T+'12', borderRadius:10, marginBottom:12, border:`1.5px solid ${T}30` }}>
+                        <span style={{ fontSize:14 }}>🎯</span>
+                        <span style={{ fontSize:14, fontWeight:700, color:T, flex:1 }}></span>
+                        <button onClick={()=>{
+                          document.getElementById('target-user-id').value='';
+                          document.getElementById('target-user-name').value='';
+                          document.getElementById('target-user-display').style.display='none';
+                          document.getElementById('target-user-display').querySelector('span:nth-child(2)').textContent='';
+                        }} style={{ background:'none', border:'none', cursor:'pointer', fontSize:16, color:'#e74c3c', lineHeight:1 }}>✕</button>
+                      </div>
+
+                      <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-end', marginBottom:16 }}>
+                        {customers.length===0 && <div style={{ flex:1, minWidth:140 }}>
+                          <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>اسم العميل (يدوي)</label>
+                          <input id="target-user-manual" placeholder="الاسم أو البريد" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                        </div>}
                         <div style={{ width:110 }}>
                           <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>كود الخصم</label>
                           <input id="target-code" placeholder="VIP20" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, textTransform:'uppercase' }}/>
@@ -2492,27 +2564,30 @@
                           </select>
                         </div>
                         <button onClick={async()=>{
-                          const user=document.getElementById('target-user').value.trim();
+                          const userName=document.getElementById('target-user-name').value.trim() || (document.getElementById('target-user-manual')?document.getElementById('target-user-manual').value.trim():'');
+                          const userId=document.getElementById('target-user-id').value.trim();
                           const code=document.getElementById('target-code').value.trim().toUpperCase();
                           const disc=Number(document.getElementById('target-disc').value)||20;
                           const pts=Number(document.getElementById('target-points').value)||0;
                           const minOrder=Number(document.getElementById('target-min').value)||0;
                           const expiryVal=document.getElementById('target-expiry').value;
                           const catVal=document.getElementById('target-cat').value;
-                          if(!user||!code){showToast('أكمل بيانات المستخدم والكود','#e74c3c');return;}
-                          // إضافة الكوبون
+                          if(!userName){showToast('اختر عميل من القائمة أولاً','#e74c3c');return;}
+                          if(!code){showToast('أدخل كود الخصم','#e74c3c');return;}
                           const couponData={ code, discount_value:disc, is_percent:true, min_order:minOrder };
                           const {data:newCp,error}=await window._sb.from('coupons').insert(couponData).select().single();
                           if(error){showToast('❌ خطأ: '+error.message,'#e74c3c');return;}
-                          setCoupons(prev=>({...prev,[code]:{isPercent:true,value:disc,label:`عرض خاص لـ ${user}`,minOrder,id:newCp.id,usedCount:0,targetUser:user,maxUses:1,expiresAt:expiryVal?new Date(expiryVal).toISOString():null,category:catVal!=='all'?catVal:null,disabled:false,createdAt:new Date().toISOString()}}));
-                          const offer={id:Date.now(),user,code,disc,pts,minOrder,expiry:expiryVal||null,cat:catVal,date:new Date().toISOString()};
-                          const updated=[...targetedOffers,offer];
-                          saveOffers(updated);
-                          if(pts>0) sendBroadcast(`🎁 مبروك ${user}! حصلت على ${pts} نقطة إضافية + كوبون ${code} بخصم ${disc}%`);
-                          else sendBroadcast(`🎁 عرض خاص لـ ${user}! استخدم كوبون ${code} واحصل على خصم ${disc}%`);
-                          showToast(`✅ تم إنشاء عرض خاص لـ ${user}`);
-                          document.getElementById('target-user').value='';
+                          setCoupons(prev=>({...prev,[code]:{isPercent:true,value:disc,label:`عرض خاص لـ ${userName}`,minOrder,id:newCp.id,usedCount:0,targetUser:userName,targetUserId:userId||null,maxUses:1,expiresAt:expiryVal?new Date(expiryVal).toISOString():null,category:catVal!=='all'?catVal:null,disabled:false,createdAt:new Date().toISOString()}}));
+                          const offer={id:Date.now(),user:userName,userId:userId||null,code,disc,pts,minOrder,expiry:expiryVal||null,cat:catVal,date:new Date().toISOString()};
+                          saveOffers([...targetedOffers,offer]);
+                          if(pts>0) sendBroadcast(`🎁 مبروك ${userName}! حصلت على ${pts} نقطة إضافية + كوبون ${code} بخصم ${disc}%`);
+                          else sendBroadcast(`🎁 عرض خاص لـ ${userName}! استخدم كوبون ${code} واحصل على خصم ${disc}%`);
+                          showToast(`✅ تم إنشاء عرض خاص لـ ${userName}`);
                           document.getElementById('target-code').value='';
+                          document.getElementById('target-user-id').value='';
+                          document.getElementById('target-user-name').value='';
+                          document.getElementById('target-user-display').style.display='none';
+                          if(document.getElementById('target-user-manual')) document.getElementById('target-user-manual').value='';
                         }} style={{ background:T, color:'#fff', border:'none', borderRadius:10, padding:'9px 18px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
                           🎯 إنشاء عرض
                         </button>
@@ -2522,13 +2597,16 @@
                           <h3 style={{ fontSize:14, fontWeight:700, color:D }}>العروض المرسلة ({targetedOffers.length})</h3>
                           {targetedOffers.slice(-15).reverse().map(o=>{
                             const isExpired = o.expiry && new Date(o.expiry) < new Date();
+                            const cust = customerMap[o.userId] || customerMap[o.user];
                             return (
                             <div key={o.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:isExpired?'#f5f5f5':T+'08', borderRadius:10, padding:'10px 14px', border:`1px solid ${isExpired?'#e0e0e0':T+'20'}`, opacity:isExpired?0.6:1 }}>
                               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                                <span style={{ fontSize:16 }}>🎯</span>
+                                <div style={{ width:28, height:28, borderRadius:'50%', background:isExpired?'#ddd':`linear-gradient(135deg,${G},${T})`, display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:11, fontWeight:900, flexShrink:0 }}>
+                                  {(o.user||'?')[0]}
+                                </div>
                                 <div>
                                   <div style={{ fontSize:13, fontWeight:700, color:D, display:'flex', alignItems:'center', gap:6 }}>
-                                    {o.user} — كود: <span style={{ color:G, letterSpacing:1 }}>{o.code}</span>
+                                    {o.user}{cust?` (${cust.orders} طلب)`:''} — كود: <span style={{ color:G, letterSpacing:1 }}>{o.code}</span>
                                     {isExpired && <span style={{ fontSize:10, color:'#e74c3c', background:'#fce4ec', borderRadius:8, padding:'1px 6px' }}>منتهي</span>}
                                   </div>
                                   <div style={{ fontSize:11, color:'#888' }}>
