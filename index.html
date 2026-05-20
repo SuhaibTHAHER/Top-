@@ -379,7 +379,14 @@
     window._toEmail = (phone) => {
       if (!phone) return '';
       if (phone === 'admin') return 'admin@topquality.app';
-      return phone.trim().replace(/\s+/g,'') + '@topq.app';
+      // تطبيع: احتفظ بالأرقام فقط ثم توحيد البادئة الدولية
+      const digits = phone.replace(/\D/g, '');
+      let normalized = digits;
+      if (digits.startsWith('970'))      normalized = digits;           // بالفعل دولي
+      else if (digits.startsWith('00970')) normalized = digits.slice(2); // 00970 → 970
+      else if (digits.startsWith('0'))   normalized = '970' + digits.slice(1); // 05x → 9705x
+      else                               normalized = '970' + digits;   // 5x → 9705x
+      return normalized + '@topq.app';
     };
   </script>
 
@@ -899,8 +906,8 @@
   <script type="text/babel">
   const { useState: useStateAI, useRef: useRefAI, useEffect: useEffectAI } = React;
   const TEAL_AI  = '#08a6cb';
-  const GROQ_KEY = ['gsk_b90gM5MULGFfEG93y1Zl','WGdyb3FYK3LZtWJ5OVVR','elnYF2W6qQXY'].join('');
-  const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+  // المفتاح محمي في الخادم — الطلبات تمر عبر /api/ai-chat
+  const GROQ_URL = '/api/ai-chat';
   const GROQ_MODEL = 'llama-3.3-70b-versatile';
 
   const SYSTEM_PROMPT = `أنت مساعد ذكي متخصص حصراً في سوبرماركت "Top Quality Super Market".
@@ -1159,7 +1166,7 @@
         ];
         const res  = await fetch(GROQ_URL, {
           method:'POST',
-          headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${GROQ_KEY}` },
+          headers:{ 'Content-Type':'application/json' },
           body: JSON.stringify({
             model: GROQ_MODEL,
             messages: groqMessages,
@@ -1205,7 +1212,7 @@
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
               <XIcon size={16} color="#fff"/>
             </button>
           </div>
@@ -1261,7 +1268,7 @@
   window.callGroq = async (messages, maxTokens=400) => {
     const res = await fetch(GROQ_URL, {
       method:'POST',
-      headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${GROQ_KEY}` },
+      headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ model:GROQ_MODEL, messages, temperature:0.6, max_tokens:maxTokens })
     });
     const data = await res.json();
@@ -1385,7 +1392,7 @@
             <h2 style={{ fontSize:18, fontWeight:800, color:D, display:'flex', alignItems:'center', gap:8 }}>
               {initial ? <><PencilIcon size={18} color={T}/> تعديل المنتج</> : <><PlusIcon size={18} color={G}/> إضافة منتج جديد</>}
             </h2>
-            <button onClick={onCancel} style={{ background:'var(--surface2)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <button onClick={onCancel} aria-label="إغلاق" style={{ background:'var(--surface2)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
               <XIcon size={16} color="#888"/>
             </button>
           </div>
@@ -1727,7 +1734,7 @@
                       </div>
                     </div>
                     <div style={{ display:'flex', gap:5, flexShrink:0 }}>
-                      <button onClick={()=>toggleCoupon(c)} title={cp.disabled?'تفعيل':'تعطيل'} style={{ background:cp.disabled?'#e8f5e9':'#f5f5f5', border:`1px solid ${cp.disabled?'#c8e6c9':'#e0e0e0'}`, borderRadius:8, padding:'7px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:cp.disabled?'#27ae60':'#999', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700 }}>
+                      <button onClick={()=>toggleCoupon(c)} title={cp.disabled?'تفعيل الكوبون':'تعطيل الكوبون'} aria-label={cp.disabled?'تفعيل الكوبون':'تعطيل الكوبون'} style={{ background:cp.disabled?'#e8f5e9':'#f5f5f5', border:`1px solid ${cp.disabled?'#c8e6c9':'#e0e0e0'}`, borderRadius:8, padding:'7px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:cp.disabled?'#27ae60':'#999', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700 }}>
                         {cp.disabled?'▶ تفعيل':'⏸ تعطيل'}
                       </button>
                       <button onClick={()=>duplicateCoupon(c,cp)} title="نسخ" style={{ background:'#e3f2fd', border:'none', borderRadius:8, padding:'7px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, color:'#1976d2', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700 }}>
@@ -1765,6 +1772,7 @@
     const [customerSearch, setCustomerSearch] = useStateAdmin('');
     const [newOrderIds,  setNewOrderIds]  = useStateAdmin(new Set());
     const [adminNotes,   setAdminNotes]   = useStateAdmin(()=>lsGet('tq_admin_notes', {}));
+    const [minOrderAmount, setMinOrderAmount] = useStateAdmin(()=>lsGet('tq_min_order', 0));
     const [featuredPick, setFeaturedPick] = useStateAdmin(()=>{ const fp=products.find(p=>p.featured); return fp?String(fp.id):''; });
     const [deliverySlots, setDeliverySlots] = useStateAdmin(()=>lsGet('tq_delivery_slots', DEFAULT_DELIVERY_SLOTS));
     const [newSlotLabel,  setNewSlotLabel]  = useStateAdmin('');
@@ -1780,8 +1788,9 @@
     ]));
     const [newWHDay,  setNewWHDay]  = useStateAdmin('');
     const [newWHHours,setNewWHHours]= useStateAdmin('');
-    const prevOrderIdsRef = useRefAdmin(null);
-    const nextId = useRefAdmin(Math.max(...products.map(p=>p.id))+1);
+    const prevOrderIdsRef  = useRefAdmin(null);
+    const isFirstLoadRef   = useRefAdmin(true);
+    const nextId = useRefAdmin(products.reduce((m,p)=>Math.max(m,p.id),0)+1);
     const csvImportRef = useRefAdmin();
     useEffect(()=>{
       const h=()=>setAdminW(window.innerWidth);
@@ -1790,6 +1799,12 @@
     },[]);
     useEffect(()=>{
       const currentIds = new Set((orders||[]).map(o=>o.id));
+      if (isFirstLoadRef.current) {
+        // التحميل الأول — سجّل الحالة فقط بدون إضاءة أي طلب
+        prevOrderIdsRef.current = currentIds;
+        isFirstLoadRef.current = false;
+        return;
+      }
       if (prevOrderIdsRef.current !== null) {
         const added = [...currentIds].filter(id=>!prevOrderIdsRef.current.has(id));
         if (added.length>0) {
@@ -2825,6 +2840,30 @@
                 </div>
                 <div style={{ color:'#aaa', fontSize:13 }}>يمكنك تغيير حالة المتجر في أي وقت. ستظهر الحالة للعملاء فوراً.</div>
               </div>
+
+              {/* ── الحد الأدنى للطلب ── */}
+              <div style={{ background:'#fff', borderRadius:16, padding:28, boxShadow:'0 2px 12px rgba(0,0,0,0.07)', maxWidth:500, marginTop:20 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
+                  <span style={{ fontSize:20 }}>🛒</span> الحد الأدنى للطلب
+                </h2>
+                <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+                  <div style={{ flex:1, position:'relative' }}>
+                    <span style={{ position:'absolute', right:12, top:'50%', transform:'translateY(-50%)', fontWeight:700, color:'#aaa', fontSize:14 }}>₪</span>
+                    <input type="number" min="0" step="5" value={minOrderAmount}
+                      onChange={e=>{ const v=Math.max(0,Number(e.target.value)||0); setMinOrderAmount(v); lsSet('tq_min_order',v); }}
+                      style={{ width:'100%', padding:'10px 30px 10px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:16, fontWeight:700, outline:'none', color:D, direction:'ltr', textAlign:'right' }}
+                      onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+                  </div>
+                  <button onClick={()=>{ setMinOrderAmount(0); lsSet('tq_min_order',0); showToast('تم إلغاء الحد الأدنى'); }}
+                    style={{ background:'#fce4ec', border:'none', borderRadius:10, padding:'10px 16px', cursor:'pointer', color:'#e74c3c', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, flexShrink:0 }}>إلغاء</button>
+                </div>
+                <div style={{ fontSize:12, color:'#aaa', marginTop:8 }}>
+                  {minOrderAmount>0
+                    ? `✅ العملاء لن يتمكنوا من الطلب دون بلوغ ₪${minOrderAmount}`
+                    : 'لا يوجد حد أدنى حالياً — اضبط رقماً لتجنب طلبات صغيرة غير مجدية.'}
+                </div>
+              </div>
+
               <div style={{ background:'#fff', borderRadius:16, padding:28, boxShadow:'0 2px 12px rgba(0,0,0,0.07)', maxWidth:500, marginTop:20 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
                   <span style={{ fontSize:20 }}>💬</span> رقم واتساب للتواصل
@@ -3659,7 +3698,7 @@
           {items.map(p=>(
             <div key={p.id} style={{ background:'#e3f2fd', borderRadius:20, padding:'4px 12px', display:'flex', alignItems:'center', gap:6, fontSize:13, fontWeight:700, color:'#1565c0' }}>
               {p.name}
-              <button onClick={()=>onRemove(p.id)} style={{ background:'none', border:'none', cursor:'pointer', padding:0, lineHeight:1, display:'flex' }}><XIcon size={11} color="#90caf9"/></button>
+              <button onClick={()=>onRemove(p.id)} aria-label={`إزالة ${p.name} من المقارنة`} style={{ background:'none', border:'none', cursor:'pointer', padding:0, lineHeight:1, display:'flex' }}><XIcon size={11} color="#90caf9"/></button>
             </div>
           ))}
           {compareList.length<3 && <div style={{ background:'#f4f6f8', borderRadius:20, padding:'4px 14px', fontSize:12, color:'#aaa', display:'flex', alignItems:'center' }}>+ أضف منتجاً</div>}
@@ -3699,7 +3738,7 @@
               <ScaleIcon size={18} color="#fff"/>
               <span style={{ fontWeight:900, fontSize:16, color:'#fff', fontFamily:"'Cairo',sans-serif" }}>مقارنة المنتجات</span>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:30, height:30, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={13} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:30, height:30, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={13} color="#fff"/></button>
           </div>
           {/* بطاقات المنتجات أفقياً */}
           <div style={{ display:'flex', gap:10, padding:'12px 14px', overflowX:'auto' }}>
@@ -3739,7 +3778,7 @@
               <ScaleIcon size={19} color="#fff"/>
               <h2 style={{ fontSize:17, fontWeight:900, color:'#fff', margin:0, fontFamily:"'Cairo',sans-serif" }}>مقارنة المنتجات</h2>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:33, height:33, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={15} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:33, height:33, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={15} color="#fff"/></button>
           </div>
           <div style={{ display:'grid', gridTemplateColumns:`130px repeat(${items.length},minmax(150px,1fr))`, borderBottom:'2px solid var(--border)', minWidth: 130+items.length*150 }}>
             <div style={{ padding:16, background:'var(--surface2)' }}/>
@@ -3903,7 +3942,7 @@
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
           </div>
           {(() => {
             const tier = [...LOYALTY_TIERS].reverse().find(t => loyaltyPoints >= t.min) || LOYALTY_TIERS[0];
@@ -4320,6 +4359,7 @@
   /* ── CheckoutModal ────────────────────────────────────────────────────── */
   function CheckoutModal({ cart, products, appliedCoupon, userProfile, onConfirm, onClose }) {
     const DELIVERY_SLOTS = lsGet('tq_delivery_slots', DEFAULT_DELIVERY_SLOTS);
+    const MIN_ORDER = lsGet('tq_min_order', 0);
     const [step,       setStep]       = useState(1);
     const [address,    setAddress]    = useState(userProfile?.address || '');
     const [phone,      setPhone]      = useState(userProfile?.phone   || '');
@@ -4360,7 +4400,7 @@
               <div style={{ color:'#fff', fontWeight:900, fontSize:17 }}>إتمام الطلب</div>
               <div style={{ color:'rgba(255,255,255,0.72)', fontSize:12, marginTop:2 }}>خطوة {step} من {STEP_LABELS.length}</div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
           </div>
 
           <div style={{ padding:'16px 22px 4px', display:'flex', alignItems:'center' }}>
@@ -4452,6 +4492,7 @@
             <button onClick={()=>{
               setFieldError('');
               if (step===1) {
+                if (MIN_ORDER>0 && total<MIN_ORDER) { setFieldError(`الحد الأدنى للطلب ₪${MIN_ORDER} — أضف منتجات بقيمة ₪${(MIN_ORDER-total).toFixed(2)} إضافية`); return; }
                 if (!address.trim() || address.trim().length < 8) { setFieldError('الرجاء إدخال عنوان كامل (8 أحرف على الأقل)'); return; }
                 if (phone && !/^[\d+\-]{7,15}$/.test(phone.replace(/\s/g,''))) { setFieldError('رقم الهاتف غير صحيح'); return; }
               }
@@ -4501,7 +4542,7 @@
                 <div style={{ color:'rgba(255,255,255,0.7)', fontSize:12 }}>{list.length} عنصر</div>
               </div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={16} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={16} color="#fff"/></button>
           </div>
           <div style={{ padding:'14px 16px', borderBottom:'1px solid #f0f0f0', display:'flex', gap:8 }}>
             <input value={newItem} onChange={e=>setNewItem(e.target.value)}
@@ -4584,7 +4625,7 @@
     return (
       <div style={{ position:'fixed', inset:0, zIndex:4500, background:'rgba(0,0,0,0.72)', backdropFilter:'blur(6px)', display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
         <div style={{ background:'var(--surface)', borderRadius:24, padding:'24px 22px 28px', maxWidth:360, width:'100%', textAlign:'center', boxShadow:'0 24px 64px rgba(0,0,0,0.28)', position:'relative', animation:'cardIn 0.3s ease' }}>
-          <button onClick={onClose} style={{ position:'absolute', top:12, left:12, background:'var(--surface2)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+          <button onClick={onClose} aria-label="إغلاق" style={{ position:'absolute', top:12, left:12, background:'var(--surface2)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
             <XIcon size={16} color="#888"/>
           </button>
           <div style={{ width:56, height:56, borderRadius:16, background:'linear-gradient(135deg,#08a6cb,#96cb3f)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 8px', boxShadow:'0 4px 16px rgba(8,166,203,0.35)' }}>
@@ -4770,7 +4811,7 @@
                 <div style={{ color:'rgba(255,255,255,0.7)', fontSize:12 }}>{orders.length} طلب</div>
               </div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={16} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={16} color="#fff"/></button>
           </div>
           <div style={{ flex:1, overflowY:'auto', padding:'12px' }}>
             {orders.length===0 && <p style={{ textAlign:'center', color:'#bbb', fontSize:14, marginTop:40 }}>لا توجد طلبات سابقة بعد</p>}
@@ -4983,7 +5024,7 @@
                 ? <img src={allImages[activeImg]||allImages[0]} alt={product.name} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover', transition:'opacity 0.3s' }}/>
                 : CatIco ? <CatIco size={80} color={ic}/> : null}
             </div>
-            <button onClick={onClose} style={{ position:'absolute', top:12, left:12, background:'rgba(255,255,255,0.92)', border:'none', borderRadius:'50%', width:36, height:36, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <button onClick={onClose} aria-label="إغلاق" style={{ position:'absolute', top:12, left:12, background:'rgba(255,255,255,0.92)', border:'none', borderRadius:'50%', width:36, height:36, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
               <XIcon size={17} color="#555"/>
             </button>
             {product.discount>0 && <div style={{ position:'absolute', top:12, right:12, background:'linear-gradient(135deg,#96cb3f,#7fb82e)', color:'#fff', borderRadius:20, padding:'4px 12px', fontSize:13, fontWeight:800, boxShadow:'0 2px 8px rgba(150,203,63,0.45)' }}>-{product.discount}%</div>}
@@ -5015,13 +5056,13 @@
                 {cat && <span style={{ fontSize:13, color:TEAL, background:TEAL+'14', borderRadius:20, padding:'3px 10px', fontWeight:700 }}>{cat.name}</span>}
               </div>
               <div style={{ display:'flex', gap:8, flexShrink:0 }}>
-                <button onClick={()=>setShowQr(true)} title="QR Code" style={{ background:'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'background 0.2s' }}>
+                <button onClick={()=>setShowQr(true)} title="QR Code" aria-label="عرض QR Code للمنتج" style={{ background:'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'background 0.2s' }}>
                   <QrCodeIcon size={18} color="var(--text3)"/>
                 </button>
-                <button onClick={handleShare} title="مشاركة المنتج" style={{ background:shared?'#e8f5e9':'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'background 0.2s' }}>
+                <button onClick={handleShare} title="مشاركة المنتج" aria-label="مشاركة المنتج" style={{ background:shared?'#e8f5e9':'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'background 0.2s' }}>
                   {shared ? <CheckIcon size={18} color={GREEN}/> : <ShareIcon size={18} color="var(--text3)"/>}
                 </button>
-                <button onClick={()=>onFav(product.id)} style={{ background:isFav?'#fce4ec':'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                <button onClick={()=>onFav(product.id)} title={isFav?'إزالة من المفضلة':'إضافة للمفضلة'} aria-label={isFav?'إزالة من المفضلة':'إضافة للمفضلة'} style={{ background:isFav?'#fce4ec':'var(--surface2)', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
                   <HeartIcon size={20} color={isFav?'#e74c3c':'#bbb'} filled={isFav}/>
                 </button>
               </div>
@@ -5212,7 +5253,7 @@
           {outOfStock && <div style={{ position:'absolute', inset:0, background:'rgba(255,255,255,0.55)', backdropFilter:'grayscale(1)' }}/>}
 
           {/* أيقونة المفضلة — أعلى يمين الصورة */}
-          <button onClick={e=>{e.stopPropagation();onFav(product.id);}} title="مفضلة" className="tq-btn-press"
+          <button onClick={e=>{e.stopPropagation();onFav(product.id);}} title={isFav?'إزالة من المفضلة':'إضافة للمفضلة'} aria-label={isFav?'إزالة من المفضلة':'إضافة للمفضلة'} className="tq-btn-press"
             style={{ position:'absolute', top:10, right:10, zIndex:2, background:isFav?'#fce4ec':'rgba(255,255,255,0.96)', border:'none', borderRadius:'50%', width:36, height:36, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 2px 10px rgba(0,0,0,0.10)', transition:'transform 0.15s, background 0.15s' }}
             onMouseEnter={e=>e.currentTarget.style.transform='scale(1.12)'} onMouseLeave={e=>e.currentTarget.style.transform=''}>
             <HeartIcon size={17} color={isFav?'#e74c3c':'#7b8794'} filled={isFav}/>
@@ -5271,7 +5312,7 @@
                 { key:'share', icon:copied?<CheckIcon size={15} color={GREEN}/>:<ShareIcon size={14} color="#8b8fa3"/>, label:copied?'تم':'شارك', onClick:handleCardShare },
                 { key:'watch', icon:<BellIcon size={15} color={isWatched?'#f39c12':'#8b8fa3'}/>, label:isWatched?'تنبيه':'تنبيه', onClick:e=>{e.stopPropagation();onWatch&&onWatch(product);}, hide:!onWatch },
               ].filter(b=>!b.hide).map(b=>(
-                <button key={b.key} onClick={b.onClick} title={b.label} className="tq-btn-press"
+                <button key={b.key} onClick={b.onClick} title={b.label} aria-label={b.label} className="tq-btn-press"
                   style={{ background:'none', border:'1px solid var(--border, #e8e8e8)', borderRadius:10, width:38, height:38, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:1, transition:'all 0.15s', padding:0 }}
                   onMouseEnter={e=>{e.currentTarget.style.borderColor=TEAL;e.currentTarget.style.background='rgba(8,166,203,0.05)';}}
                   onMouseLeave={e=>{e.currentTarget.style.borderColor='';e.currentTarget.style.background='none';}}>
@@ -5316,7 +5357,7 @@
               {notifications.length>0 && (
                 <button onClick={onClear} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:8, padding:'5px 11px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700, color:'#fff' }}>مسح الكل</button>
               )}
-              <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={15} color="#fff"/></button>
+              <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:32, height:32, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={15} color="#fff"/></button>
             </div>
           </div>
           <div style={{ padding:'12px 18px', borderBottom:'1px solid #f0f0f0', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
@@ -5448,7 +5489,7 @@
                 <div style={{ color:'rgba(255,255,255,0.7)', fontSize:12 }}>راجع طلبك قبل الإتمام</div>
               </div>
             </div>
-            <button onClick={onClose} style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
+            <button onClick={onClose} aria-label="إغلاق" style={{ background:'rgba(255,255,255,0.18)', border:'none', borderRadius:'50%', width:34, height:34, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}><XIcon size={17} color="#fff"/></button>
           </div>
           <div style={{ flex:1, overflowY:'auto', padding:16, display:'flex', flexDirection:'column', gap:12 }}>
             {items.length===0 ? (
@@ -6150,13 +6191,17 @@
   });
 
   function ShopApp({ currentUser, onLogout, onGoToLogin }) {
-    const darkMode = false;
+    const [darkMode, setDarkMode] = useState(()=>lsGet('tq_dark_mode', false));
     const uid = currentUser.id;
     const uk  = (key) => `${key}_${uid}`;
     // Dynamic text / surface colours for dark mode
     const dm    = darkMode ? '#f1f5f9' : DARK;   // primary text
     const dmSub = darkMode ? '#94a3b8' : '#546e7a'; // secondary text
     const dmSurf = darkMode ? '#1e293b' : '#fff';   // card/panel surface
+    useEffect(()=>{
+      document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : '');
+      lsSet('tq_dark_mode', darkMode);
+    },[darkMode]);
 
     const [products,    setProducts]    = useState(() => {
       // Never trust empty [] from localStorage — always fall back to INITIAL_PRODUCTS
@@ -6284,6 +6329,7 @@
     const [showNotifCenter,setShowNotifCenter]= useState(false);
     const [lastNotifRead,  setLastNotifRead]  = useState(()=>lsGet(uk('tq_notif_read'), 0));
     const [showLuckyWheel, setShowLuckyWheel] = useState(false);
+    const [orderSuccess,   setOrderSuccess]   = useState(null); // { orderId, total, items, earned }
     const [freeGiftConfig, setFreeGiftConfig] = useState(()=>lsGet('tq_free_gift',{ productId:null, minOrder:100, enabled:false }));
     const [lastCheckIn,    setLastCheckIn]    = useState(()=>lsGet(uk('tq_last_checkin'),''));
     const [checkInStreak,  setCheckInStreak]  = useState(()=>lsGet(uk('tq_checkin_streak'),0));
@@ -6563,9 +6609,9 @@
       setCart({});
       setCartOpen(false);
       setAppliedCoupon(null);
-      showToast(earned > 0 ? `تم استلام طلبك! ربحت ${earned} نقطة ولاء 🎉` : 'تم استلام طلبك بنجاح! 🎉');
       checkoutBusy.current = false;
-      setTimeout(() => setShowLuckyWheel(true), 700);
+      setOrderSuccess({ orderId: newOrder?.id, total, items, earned });
+      setTimeout(() => setShowLuckyWheel(true), 2000);
     },[cart, products, showToast, currentUser, appliedCoupon]);
 
     const undoRemove = useCallback(()=>{
@@ -6735,7 +6781,7 @@
               {`   📢 ${announcement}       📢 ${announcement}   `}
               </div>
             </div>
-            <button onClick={()=>setDismissedAnn(announcement)} title="إغلاق"
+            <button onClick={()=>setDismissedAnn(announcement)} title="إغلاق" aria-label="إغلاق الإعلان"
               style={{ flexShrink:0, background:'rgba(0,0,0,0.15)', border:'none', borderRadius:'50%', width:22, height:22, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', marginLeft:8, marginRight:8 }}>
               <XIcon size={12} color="#fff"/>
             </button>
@@ -6771,13 +6817,13 @@
                 onKeyDown={e=>{ if(e.key==='Escape'){ setShowSearchDrop(false); e.target.blur(); } if(e.key==='Enter'&&search.trim()){ addToHistory(search.trim()); setShowSearchDrop(false); } }}
                 style={{ width:'100%', padding:'10px 40px 10px 40px', border:'1.5px solid var(--border)', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:14, color:'var(--text)', outline:'none', transition:'border-color 0.2s,box-shadow 0.2s', background:'var(--input-bg)' }}/>
               {search && (
-                <button onClick={()=>{ setSearch(''); setShowSearchDrop(false); }} title="مسح البحث"
+                <button onClick={()=>{ setSearch(''); setShowSearchDrop(false); }} title="مسح البحث" aria-label="مسح البحث"
                   style={{ position:'absolute', left:36, top:'50%', transform:'translateY(-50%)', zIndex:2, background:'rgba(0,0,0,0.06)', border:'none', borderRadius:'50%', width:22, height:22, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.15s' }}
                   onMouseEnter={e=>e.currentTarget.style.background='rgba(0,0,0,0.12)'} onMouseLeave={e=>e.currentTarget.style.background='rgba(0,0,0,0.06)'}>
                   <XIcon size={12} color="#666"/>
                 </button>
               )}
-              <button onClick={startVoice} title="بحث صوتي" style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', zIndex:2, background:voiceActive?'rgba(239,68,68,0.1)':'transparent', border:'none', borderRadius:8, cursor:'pointer', display:'flex', alignItems:'center', padding:'4px', transition:'background 0.2s' }}>
+              <button onClick={startVoice} title="بحث صوتي" aria-label={voiceActive?'إيقاف البحث الصوتي':'بدء البحث الصوتي'} style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', zIndex:2, background:voiceActive?'rgba(239,68,68,0.1)':'transparent', border:'none', borderRadius:8, cursor:'pointer', display:'flex', alignItems:'center', padding:'4px', transition:'background 0.2s' }}>
                 <MicIcon size={17} color={voiceActive?'#ef4444':'#9ca3af'}/>
               </button>
               <SearchDropdown
@@ -6789,64 +6835,70 @@
             </div>
             <div style={{ display:'flex', gap:winW<=768?5:6, alignItems:'center', flexShrink:0 }}>
               {winW>768 && installPrompt && (
-                <button onClick={()=>{ installPrompt.prompt(); installPrompt.userChoice.then(()=>setInstallPrompt(null)); }} title="تثبيت التطبيق"
+                <button onClick={()=>{ installPrompt.prompt(); installPrompt.userChoice.then(()=>setInstallPrompt(null)); }} title="تثبيت التطبيق" aria-label="تثبيت التطبيق على الجهاز"
                   style={{ background:GREEN+'15', border:`1px solid ${GREEN}30`, borderRadius:9, padding:'8px 12px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, color:GREEN, fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700 }}>
                   <DownloadIcon size={15} color={GREEN}/> تثبيت
                 </button>
               )}
               {winW>768 && (
-                <button onClick={()=>setListView(v=>!v)} title={listView?'عرض شبكة':'عرض قائمة'}
+                <button onClick={()=>setListView(v=>!v)} title={listView?'عرض شبكة':'عرض قائمة'} aria-label={listView?'التبديل لعرض الشبكة':'التبديل لعرض القائمة'}
                   style={{ background:listView?GREEN+'15':'transparent', border:`1.5px solid ${listView?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.18s' }}>
                   {listView ? <GridIcon size={17} color={GREEN}/> : <ListIcon size={17} color="#9ca3af"/>}
                 </button>
               )}
               {winW>768 && (
-                <button onClick={()=>setShowFilters(!showFilters)} title="فلاتر متقدمة" style={{ background:(showFilters||hasActiveFilters)?GREEN+'15':'transparent', border:`1.5px solid ${(showFilters||hasActiveFilters)?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s', position:'relative' }}>
+                <button onClick={()=>setShowFilters(!showFilters)} title="فلاتر متقدمة" aria-label={showFilters?'إخفاء الفلاتر المتقدمة':'عرض الفلاتر المتقدمة'} aria-expanded={showFilters} style={{ background:(showFilters||hasActiveFilters)?GREEN+'15':'transparent', border:`1.5px solid ${(showFilters||hasActiveFilters)?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s', position:'relative' }}>
                   <SlidersIcon size={17} color={(showFilters||hasActiveFilters)?GREEN:'#9ca3af'}/>
                   {hasActiveFilters && <span style={{ position:'absolute', top:5, right:5, width:6, height:6, borderRadius:'50%', background:GREEN, border:'2px solid #fff' }}/>}
                 </button>
               )}
               {winW>768 && (
-                <button onClick={()=>{setShowFavs(!showFavs);setSearch('');setSelectedCat('all');}} style={{ background:showFavs?'#fce4ec':'transparent', border:`1.5px solid ${showFavs?'#fca5a5':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s' }}>
+                <button onClick={()=>{setShowFavs(!showFavs);setSearch('');setSelectedCat('all');}} title={showFavs?'إخفاء المفضلة':'عرض المفضلة'} aria-label={showFavs?'إخفاء المفضلة':'عرض المفضلة'} style={{ background:showFavs?'#fce4ec':'transparent', border:`1.5px solid ${showFavs?'#fca5a5':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s' }}>
                   <HeartIcon size={17} color={showFavs?'#ef4444':'#9ca3af'} filled={showFavs}/>
                   {favorites.size>0 && <span style={{ background:'#ef4444', color:'#fff', borderRadius:'50%', width:16, height:16, fontSize:9, fontWeight:900, display:'flex', alignItems:'center', justifyContent:'center' }}>{favorites.size}</span>}
                 </button>
               )}
               {winW>768 && (
-                <button onClick={()=>setShowShoppingList(true)} title="قائمة التسوق" style={{ background:shoppingList.length>0?GREEN+'15':'transparent', border:`1.5px solid ${shoppingList.length>0?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, transition:'all 0.18s', position:'relative' }}>
+                <button onClick={()=>setShowShoppingList(true)} title="قائمة التسوق" aria-label="قائمة التسوق" style={{ background:shoppingList.length>0?GREEN+'15':'transparent', border:`1.5px solid ${shoppingList.length>0?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, transition:'all 0.18s', position:'relative' }}>
                   <ListCheckIcon size={17} color={shoppingList.length>0?GREEN:'#9ca3af'}/>
                   {shoppingList.length>0 && <span style={{ background:GREEN, color:'#fff', borderRadius:'50%', width:16, height:16, fontSize:9, fontWeight:900, display:'flex', alignItems:'center', justifyContent:'center' }}>{shoppingList.filter(i=>!i.done).length}</span>}
                 </button>
               )}
               {winW>768 && (
-                <button onClick={()=>setShowOrders(true)} title="طلباتي" style={{ background:'transparent', border:`1.5px solid ${orders.length>0?TEAL+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, transition:'all 0.18s', position:'relative' }}>
+                <button onClick={()=>setShowOrders(true)} title="طلباتي" aria-label="طلباتي" style={{ background:'transparent', border:`1.5px solid ${orders.length>0?TEAL+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, transition:'all 0.18s', position:'relative' }}>
                   <ClockIcon size={17} color={orders.length>0?TEAL:'#9ca3af'}/>
                   {orders.length>0 && <span style={{ background:TEAL, color:'#fff', borderRadius:'50%', width:16, height:16, fontSize:9, fontWeight:900, display:'flex', alignItems:'center', justifyContent:'center' }}>{orders.length}</span>}
                 </button>
               )}
-              <button onClick={()=>{ setShowNotifCenter(true); setLastNotifRead(Date.now()); }} title="مركز الإشعارات"
+              <button onClick={()=>{ setShowNotifCenter(true); setLastNotifRead(Date.now()); }} title="مركز الإشعارات" aria-label={`مركز الإشعارات${unreadNotifCount>0?' — '+unreadNotifCount+' غير مقروءة':''}`}
                 style={{ background:unreadNotifCount>0?GREEN+'15':'transparent', border:`1.5px solid ${unreadNotifCount>0?GREEN+'50':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', position:'relative', transition:'all 0.18s' }}>
                 <BellIcon size={17} color={unreadNotifCount>0?GREEN:'#9ca3af'}/>
                 {unreadNotifCount>0 && <span style={{ position:'absolute', top:3, right:3, minWidth:15, height:15, borderRadius:8, background:'#ef4444', border:'2px solid #fff', fontSize:8, fontWeight:900, color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', padding:'0 2px' }}>{unreadNotifCount>9?'9+':unreadNotifCount}</span>}
               </button>
-              <button onClick={()=>setCartOpen(true)} style={{ background:cartCount>0?`linear-gradient(135deg,${GREEN},#7fb82e)`:'transparent', border:`1.5px solid ${cartCount>0?'transparent':'var(--border)'}`, borderRadius:9, padding:'8px 13px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, fontFamily:'Almarai,sans-serif', fontWeight:800, fontSize:14, color:cartCount>0?'#fff':'#9ca3af', transition:'all 0.2s', boxShadow:cartCount>0?'0 3px 10px rgba(150,203,63,0.35)':'none' }}>
+              <button onClick={()=>setCartOpen(true)} title="سلة التسوق" aria-label={cartCount>0?`سلة التسوق — ${cartCount} منتج`:'سلة التسوق'} style={{ background:cartCount>0?`linear-gradient(135deg,${GREEN},#7fb82e)`:'transparent', border:`1.5px solid ${cartCount>0?'transparent':'var(--border)'}`, borderRadius:9, padding:'8px 13px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, fontFamily:'Almarai,sans-serif', fontWeight:800, fontSize:14, color:cartCount>0?'#fff':'#9ca3af', transition:'all 0.2s', boxShadow:cartCount>0?'0 3px 10px rgba(150,203,63,0.35)':'none' }}>
                 <CartIcon size={17} color={cartCount>0?'#fff':'#9ca3af'}/>
                 {cartCount>0 && <span>{cartCount}</span>}
               </button>
               {winW>768 && (
                 currentUser.isGuest ? (
-                  <button onClick={onGoToLogin} title="تسجيل الدخول" style={{ background:`linear-gradient(135deg,${TEAL},#158fa6)`, border:'none', borderRadius:9, padding:'8px 14px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, transition:'all 0.18s', color:'#fff', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, boxShadow:'0 3px 10px rgba(8,166,203,0.3)' }}>
+                  <button onClick={onGoToLogin} title="تسجيل الدخول" aria-label="تسجيل الدخول أو إنشاء حساب" style={{ background:`linear-gradient(135deg,${TEAL},#158fa6)`, border:'none', borderRadius:9, padding:'8px 14px', cursor:'pointer', display:'flex', alignItems:'center', gap:6, transition:'all 0.18s', color:'#fff', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, boxShadow:'0 3px 10px rgba(8,166,203,0.3)' }}>
                     <UserIcon size={16} color="#fff"/> دخول / تسجيل
                   </button>
                 ) : (
-                  <button onClick={()=>setShowProfile(true)} title="حسابي" style={{ background:'transparent', border:'1.5px solid var(--border)', borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s' }}>
+                  <button onClick={()=>setShowProfile(true)} title="حسابي" aria-label="حسابي الشخصي" style={{ background:'transparent', border:'1.5px solid var(--border)', borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:5, transition:'all 0.18s' }}>
                     <UserIcon size={17} color={userProfile.name||currentUser.name?GREEN:'#9ca3af'}/>
                     {loyaltyPoints>0 && <span style={{ background:`linear-gradient(135deg,${GREEN},#7fb82e)`, color:'#fff', borderRadius:20, padding:'1px 7px', fontSize:10, fontWeight:900 }}>⭐{loyaltyPoints}</span>}
                   </button>
                 )
               )}
+              <button onClick={()=>setDarkMode(v=>!v)} title={darkMode?'الوضع النهاري':'الوضع الليلي'}
+                aria-label={darkMode?'تفعيل الوضع النهاري':'تفعيل الوضع الليلي'}
+                style={{ background:darkMode?'#1e293b':'transparent', border:`1.5px solid ${darkMode?'#334155':'var(--border)'}`, borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.2s' }}>
+                {darkMode ? <SunIcon size={17} color="#fbbf24"/> : <MoonIcon size={17} color="#9ca3af"/>}
+              </button>
               {winW>768 && currentUser?.isAdmin && (
-                <button onClick={()=>setView('admin')} title="لوحة الإدارة" style={{ background:'transparent', border:'1.5px solid var(--border)', borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.18s' }}>
+                <button onClick={()=>setView('admin')} title="لوحة الإدارة" aria-label="لوحة الإدارة"
+                  style={{ background:'transparent', border:'1.5px solid var(--border)', borderRadius:9, padding:'8px 10px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.18s' }}>
                   <SettingsIcon size={18} color="#9ca3af"/>
                 </button>
               )}
@@ -6997,7 +7049,7 @@
         )}
 
         {showScrollTop && (
-          <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} title="العودة للأعلى"
+          <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} title="العودة للأعلى" aria-label="العودة للأعلى"
             style={{ position:'fixed', bottom: winW<=768 ? 80 : (compareList.length>0?148:60), left:'50%', transform:'translateX(-50%)', zIndex:450, background:GREEN, color:'#fff', border:'none', borderRadius:'50%', width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:`0 4px 18px rgba(140,198,63,0.5)`, animation:'toastUp 0.25s ease', transition:'opacity 0.2s' }}>
             <ArrowUpIcon size={20} color="#fff"/>
           </button>
@@ -7005,6 +7057,69 @@
         <CompareBar compareList={compareList} products={products} onCompare={()=>setShowCompare(true)} onClear={()=>setCompareList([])} onRemove={id=>setCompareList(prev=>prev.filter(x=>x!==id))}/>
 
         {cartOpen    && <CartDrawer cart={cart} products={products} onClose={()=>setCartOpen(false)} onUpdate={updateCart} storeOpen={storeOpen} smartTip={smartTip} appliedCoupon={appliedCoupon} onApplyCoupon={setAppliedCoupon} onRemoveCoupon={()=>setAppliedCoupon(null)} onCheckout={checkout} coupons={coupons} userProfile={userProfile} loyaltyPoints={currentUser.isGuest?0:loyaltyPoints} waNumber={waNumber} freeGiftConfig={freeGiftConfig} isGuest={currentUser.isGuest}/>}
+
+        {/* ── شاشة تأكيد الطلب ── */}
+        {orderSuccess && (
+          <div style={{ position:'fixed', inset:0, zIndex:4000, background:'rgba(0,0,0,0.65)', backdropFilter:'blur(6px)', display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}
+            onClick={e=>e.target===e.currentTarget&&setOrderSuccess(null)}>
+            <div style={{ background:'var(--surface)', borderRadius:24, width:420, maxWidth:'100%', overflow:'hidden', boxShadow:'0 24px 64px rgba(0,0,0,0.28)', animation:'aiSlideUp 0.3s ease' }}>
+              {/* رأس أخضر */}
+              <div style={{ background:'linear-gradient(135deg,#22c55e,#16a34a)', padding:'28px 24px', textAlign:'center' }}>
+                <div style={{ width:72, height:72, borderRadius:'50%', background:'rgba(255,255,255,0.2)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px', fontSize:36 }}>✅</div>
+                <h2 style={{ color:'#fff', fontSize:22, fontWeight:900, margin:0, fontFamily:"'Cairo',sans-serif" }}>تم استلام طلبك!</h2>
+                <p style={{ color:'rgba(255,255,255,0.85)', fontSize:14, margin:'8px 0 0' }}>سنتواصل معك قريباً لتأكيد الطلب 🚚</p>
+              </div>
+              {/* تفاصيل */}
+              <div style={{ padding:'24px 24px 0' }}>
+                {orderSuccess.orderId && (
+                  <div style={{ background:'#f8f9fa', borderRadius:12, padding:'12px 16px', marginBottom:16, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+                    <span style={{ fontSize:13, color:'#888', fontWeight:600 }}>رقم الطلب</span>
+                    <span style={{ fontSize:18, fontWeight:900, color:TEAL }}>#{String(orderSuccess.orderId).slice(-5)}</span>
+                  </div>
+                )}
+                <div style={{ background:'#f8f9fa', borderRadius:12, padding:'12px 16px', marginBottom:16, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+                  <span style={{ fontSize:13, color:'#888', fontWeight:600 }}>إجمالي الطلب</span>
+                  <span style={{ fontSize:18, fontWeight:900, color:GREEN }}>₪{Number(orderSuccess.total).toFixed(2)}</span>
+                </div>
+                {orderSuccess.earned>0 && (
+                  <div style={{ background:'#fff8e1', border:'1.5px solid #ffd54f', borderRadius:12, padding:'12px 16px', marginBottom:16, display:'flex', alignItems:'center', gap:10 }}>
+                    <span style={{ fontSize:22 }}>⭐</span>
+                    <div>
+                      <div style={{ fontWeight:800, fontSize:14, color:'#f59e0b' }}>ربحت {orderSuccess.earned} نقطة ولاء!</div>
+                      <div style={{ fontSize:12, color:'#888', marginTop:2 }}>ستُضاف نقاطك للمشتريات القادمة</div>
+                    </div>
+                  </div>
+                )}
+                {orderSuccess.items && orderSuccess.items.length>0 && (
+                  <div style={{ marginBottom:16 }}>
+                    <div style={{ fontSize:12, fontWeight:700, color:'#aaa', marginBottom:8 }}>المنتجات المطلوبة</div>
+                    {orderSuccess.items.slice(0,4).map((item,i)=>(
+                      <div key={i} style={{ display:'flex', justifyContent:'space-between', fontSize:13, color:'#555', marginBottom:5 }}>
+                        <span>{item.name} ×{item.qty}</span>
+                        <span style={{ color:GREEN, fontWeight:700 }}>₪{(item.price*item.qty).toFixed(2)}</span>
+                      </div>
+                    ))}
+                    {orderSuccess.items.length>4 && <div style={{ fontSize:12, color:'#aaa' }}>+ {orderSuccess.items.length-4} منتجات أخرى</div>}
+                  </div>
+                )}
+              </div>
+              {/* أزرار */}
+              <div style={{ padding:'0 24px 24px', display:'flex', gap:10, flexDirection:'column' }}>
+                {waNumber && (
+                  <a href={`https://wa.me/${waNumber.replace(/\D/g,'')}?text=${encodeURIComponent(`مرحباً! أريد متابعة طلبي رقم #${String(orderSuccess.orderId||'').slice(-5)} بقيمة ₪${Number(orderSuccess.total).toFixed(2)}`)}`}
+                    target="_blank" rel="noopener noreferrer"
+                    style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, background:'#25d366', color:'#fff', borderRadius:12, padding:'12px', fontSize:14, fontWeight:700, textDecoration:'none' }}>
+                    <WhatsAppIcon size={18}/> تابع طلبك عبر واتساب
+                  </a>
+                )}
+                <button onClick={()=>setOrderSuccess(null)}
+                  style={{ background:`linear-gradient(135deg,${GREEN},#7fb82e)`, color:'#fff', border:'none', borderRadius:12, padding:'12px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:800 }}>
+                  🛒 متابعة التسوق
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {selectedProduct && <ProductDetailModal product={selectedProduct} products={products} cart={cart} onClose={()=>setSelectedProduct(null)} onAdd={addToCart} onFav={toggleFav} isFav={favorites.has(selectedProduct.id)} inCart={cart[selectedProduct.id]||0} onUpdate={updateCart} onSelect={openProduct} rating={productRatings[selectedProduct.id]} myRating={myRatings[selectedProduct.id]} onRate={(s)=>rateProduct(selectedProduct.id,s)} reviews={textReviews[selectedProduct.id]||[]} onAddReview={(r)=>addReview({...r, productId:selectedProduct.id})}/>}
         {waNumber && (
           <a href={`https://wa.me/${waNumber.replace(/\D/g,'')}?text=${encodeURIComponent('مرحباً، أريد الاستفسار عن منتجاتكم')}`} target="_blank" rel="noopener noreferrer"
