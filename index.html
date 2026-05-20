@@ -1763,6 +1763,24 @@
     const [orderStatusFilter, setOrderStatusFilter] = useStateAdmin('all');
     const [orderSearch, setOrderSearch] = useStateAdmin('');
     const [customerSearch, setCustomerSearch] = useStateAdmin('');
+    const [newOrderIds,  setNewOrderIds]  = useStateAdmin(new Set());
+    const [adminNotes,   setAdminNotes]   = useStateAdmin(()=>lsGet('tq_admin_notes', {}));
+    const [featuredPick, setFeaturedPick] = useStateAdmin(()=>{ const fp=products.find(p=>p.featured); return fp?String(fp.id):''; });
+    const [deliverySlots, setDeliverySlots] = useStateAdmin(()=>lsGet('tq_delivery_slots', DEFAULT_DELIVERY_SLOTS));
+    const [newSlotLabel,  setNewSlotLabel]  = useStateAdmin('');
+    const [newSlotSub,    setNewSlotSub]    = useStateAdmin('');
+    const [newSlotIcon,   setNewSlotIcon]   = useStateAdmin('🕐');
+    const DEFAULT_WORKING_HOURS = [
+      { day:'السبت — الخميس', hours:'8:00 ص — 10:00 م' },
+      { day:'الجمعة',          hours:'9:00 ص — 11:00 م' },
+    ];
+    const [workingHours,    setWorkingHours]    = useStateAdmin(()=>lsGet('tq_working_hours', [
+      { day:'السبت — الخميس', hours:'8:00 ص — 10:00 م' },
+      { day:'الجمعة',          hours:'9:00 ص — 11:00 م' },
+    ]));
+    const [newWHDay,  setNewWHDay]  = useStateAdmin('');
+    const [newWHHours,setNewWHHours]= useStateAdmin('');
+    const prevOrderIdsRef = useRefAdmin(null);
     const nextId = useRefAdmin(Math.max(...products.map(p=>p.id))+1);
     const csvImportRef = useRefAdmin();
     useEffect(()=>{
@@ -1770,6 +1788,17 @@
       window.addEventListener('resize',h);
       return ()=>window.removeEventListener('resize',h);
     },[]);
+    useEffect(()=>{
+      const currentIds = new Set((orders||[]).map(o=>o.id));
+      if (prevOrderIdsRef.current !== null) {
+        const added = [...currentIds].filter(id=>!prevOrderIdsRef.current.has(id));
+        if (added.length>0) {
+          setNewOrderIds(new Set(added));
+          setTimeout(()=>setNewOrderIds(new Set()), 4000);
+        }
+      }
+      prevOrderIdsRef.current = currentIds;
+    }, [orders]);
     const isMobile = adminW < 640;
 
     const showToast = (msg, color=G) => { setToast({msg,color}); setTimeout(()=>setToast(null),3000); };
@@ -1950,6 +1979,26 @@
                 <StatCard label="مخزون منخفض"      value={lowStockCount}              icon={<AlertIcon       size={26} color="#e74c3c"/>} color="#e74c3c"/>
               </div>
               <SalesChart orders={orders}/>
+              {/* ── منتج اليوم Picker ── */}
+              <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>🌟 منتج اليوم</h2>
+                <div style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
+                  <select value={featuredPick} onChange={e=>setFeaturedPick(e.target.value)}
+                    style={{ flex:1, minWidth:180, padding:'9px 12px', border:'1.5px solid var(--border)', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none', background:'var(--input-bg)', color:'var(--text)' }}>
+                    <option value="">— لا يوجد منتج مميز —</option>
+                    {products.map(p=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
+                  </select>
+                  <button onClick={async()=>{
+                    await window._sb.from('products').update({featured:false}).neq('id',0);
+                    if(featuredPick) await window._sb.from('products').update({featured:true}).eq('id',Number(featuredPick));
+                    setProducts(prev=>prev.map(p=>({...p,featured:p.id===Number(featuredPick)})));
+                    showToast(featuredPick?'🌟 تم تعيين منتج اليوم':'تم إلغاء منتج اليوم');
+                  }} style={{ background:G, color:'#fff', border:'none', borderRadius:10, padding:'9px 20px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, flexShrink:0 }}>
+                    حفظ
+                  </button>
+                </div>
+                <div style={{ fontSize:12, color:'#aaa', marginTop:8 }}>سيظهر المنتج المختار في قسم "منتج اليوم" في الصفحة الرئيسية للمتجر.</div>
+              </div>
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:18, display:'flex', alignItems:'center', gap:8 }}><LayersIcon size={17} color={D}/> توزيع المنتجات بالتصنيف</h2>
                 <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
@@ -2840,6 +2889,85 @@
                 )}
               </div>
 
+              {/* ── إدارة مواعيد التوصيل ── */}
+              <div style={{ background:'#fff', borderRadius:16, padding:28, boxShadow:'0 2px 12px rgba(0,0,0,0.07)', maxWidth:500, marginTop:20 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
+                  <span style={{ fontSize:20 }}>🕐</span> مواعيد التوصيل
+                </h2>
+                <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:14 }}>
+                  {deliverySlots.map((s,i)=>(
+                    <div key={i} style={{ display:'flex', alignItems:'center', gap:8, background:'#f8f9fa', borderRadius:10, padding:'8px 12px' }}>
+                      <span style={{ fontSize:18, flexShrink:0 }}>{s.icon}</span>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontWeight:700, fontSize:13, color:D }}>{s.label}</div>
+                        <div style={{ fontSize:11, color:'#aaa' }}>{s.sub}</div>
+                      </div>
+                      <button onClick={()=>{
+                        const updated=deliverySlots.filter((_,j)=>j!==i);
+                        setDeliverySlots(updated);
+                        lsSet('tq_delivery_slots',updated);
+                        showToast('تم حذف الموعد');
+                      }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'5px 10px', cursor:'pointer', color:'#e74c3c', fontSize:12, fontWeight:700, flexShrink:0 }}>حذف</button>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ borderTop:'1px solid #f0f0f0', paddingTop:14 }}>
+                  <div style={{ fontSize:13, fontWeight:700, color:D, marginBottom:10 }}>إضافة موعد جديد</div>
+                  <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                    <input value={newSlotIcon} onChange={e=>setNewSlotIcon(e.target.value)} placeholder="أيقونة" style={{ width:48, padding:'8px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:16, outline:'none', textAlign:'center' }}/>
+                    <input value={newSlotLabel} onChange={e=>setNewSlotLabel(e.target.value)} placeholder="اسم الموعد مثلاً: الصباح" style={{ flex:1, minWidth:100, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none' }} onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+                    <input value={newSlotSub} onChange={e=>setNewSlotSub(e.target.value)} placeholder="مثلاً: 8:00 – 10:00" style={{ flex:1, minWidth:100, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none', direction:'ltr' }} onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+                    <button onClick={()=>{
+                      if(!newSlotLabel.trim()){showToast('أدخل اسم الموعد','#e74c3c');return;}
+                      const newSlot={id:'slot_'+Date.now(),label:newSlotLabel.trim(),sub:newSlotSub.trim(),icon:newSlotIcon||'🕐'};
+                      const updated=[...deliverySlots,newSlot];
+                      setDeliverySlots(updated);
+                      lsSet('tq_delivery_slots',updated);
+                      setNewSlotLabel('');setNewSlotSub('');setNewSlotIcon('🕐');
+                      showToast('✅ تم إضافة الموعد');
+                    }} style={{ background:G, color:'#fff', border:'none', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, flexShrink:0 }}>إضافة</button>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── ساعات العمل ── */}
+              <div style={{ background:'#fff', borderRadius:16, padding:28, boxShadow:'0 2px 12px rgba(0,0,0,0.07)', maxWidth:500, marginTop:20 }}>
+                <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>
+                  <span style={{ fontSize:20 }}>🕙</span> ساعات العمل
+                </h2>
+                <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:14 }}>
+                  {workingHours.map((wh,i)=>(
+                    <div key={i} style={{ display:'flex', alignItems:'center', gap:8, background:'#f8f9fa', borderRadius:10, padding:'8px 12px' }}>
+                      <div style={{ flex:1 }}>
+                        <div style={{ fontWeight:700, fontSize:13, color:D }}>{wh.day}</div>
+                        <div style={{ fontSize:12, color:G, fontWeight:700 }}>{wh.hours}</div>
+                      </div>
+                      <button onClick={()=>{
+                        const updated=workingHours.filter((_,j)=>j!==i);
+                        setWorkingHours(updated);
+                        lsSet('tq_working_hours',updated);
+                        showToast('تم حذف يوم العمل');
+                      }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'5px 10px', cursor:'pointer', color:'#e74c3c', fontSize:12, fontWeight:700, flexShrink:0 }}>حذف</button>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ borderTop:'1px solid #f0f0f0', paddingTop:14 }}>
+                  <div style={{ fontSize:13, fontWeight:700, color:D, marginBottom:10 }}>إضافة يوم عمل</div>
+                  <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                    <input value={newWHDay} onChange={e=>setNewWHDay(e.target.value)} placeholder="مثلاً: الأحد — الجمعة" style={{ flex:1, minWidth:120, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none' }} onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+                    <input value={newWHHours} onChange={e=>setNewWHHours(e.target.value)} placeholder="مثلاً: 9:00 ص — 9:00 م" style={{ flex:1, minWidth:120, padding:'8px 10px', border:'1.5px solid #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none', direction:'ltr' }} onFocus={e=>e.target.style.borderColor=G} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+                    <button onClick={()=>{
+                      if(!newWHDay.trim()||!newWHHours.trim()){showToast('أدخل اليوم والساعات','#e74c3c');return;}
+                      const updated=[...workingHours,{day:newWHDay.trim(),hours:newWHHours.trim()}];
+                      setWorkingHours(updated);
+                      lsSet('tq_working_hours',updated);
+                      setNewWHDay('');setNewWHHours('');
+                      showToast('✅ تم إضافة يوم العمل');
+                    }} style={{ background:G, color:'#fff', border:'none', borderRadius:8, padding:'8px 14px', cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, flexShrink:0 }}>إضافة</button>
+                  </div>
+                </div>
+              </div>
+
               {/* ── إشعارات جماعية للمستخدمين ── */}
               <div style={{ background:'var(--surface)', borderRadius:16, padding:28, boxShadow:'0 2px 12px rgba(0,0,0,0.07)', maxWidth:500, marginTop:20 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:'var(--text)', marginBottom:8, display:'flex', alignItems:'center', gap:8 }}>
@@ -2943,21 +3071,34 @@
                   {filtered.map(order=>{
                     const sc = STATUS_CLR[order.status]||'#888';
                     const det = parseNotes(order.notes);
+                    const isNew = newOrderIds.has(order.id);
+                    const orderPhone = order.user_phone||det.phone||'';
+                    const waMsg = encodeURIComponent(`مرحباً ${order.user_name||'عزيزي العميل'}! طلبك رقم #${String(order.id).slice(-5)} حالته الآن: ${STATUS_MAP[order.status]||order.status}. شكراً لثقتك بنا 🛒`);
+                    const noteKey = String(order.id);
                     return (
-                      <div key={order.id} style={{ background:'#fff', borderRadius:16, padding:'16px 20px', boxShadow:'0 2px 10px rgba(0,0,0,0.07)', borderRight:`4px solid ${sc}` }}>
+                      <div key={order.id} style={{ background:'#fff', borderRadius:16, padding:'16px 20px', boxShadow:'0 2px 10px rgba(0,0,0,0.07)', borderRight:`4px solid ${sc}`, animation:isNew?'newOrderPulse 0.7s ease 4':'none', transition:'box-shadow 0.3s' }}>
                         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10, flexWrap:'wrap', gap:8 }}>
-                          <div>
+                          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                             <span style={{ fontWeight:800, color:D, fontSize:15 }}>طلب #{String(order.id).slice(-5)}</span>
-                            <span style={{ fontSize:12, color:'#aaa', marginRight:10 }}>{new Date(order.date).toLocaleString('ar-SA')}</span>
+                            {isNew && <span style={{ background:G, color:'#fff', borderRadius:12, padding:'2px 8px', fontSize:11, fontWeight:800 }}>جديد!</span>}
+                            <span style={{ fontSize:12, color:'#aaa' }}>{new Date(order.date).toLocaleString('ar-SA')}</span>
                           </div>
-                          <select value={order.status} onChange={e=>changeStatus(order,e.target.value)}
-                            style={{ border:`1.5px solid ${sc}`, borderRadius:20, padding:'4px 12px', color:sc, fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', outline:'none', background:'#fff' }}>
-                            {Object.entries(STATUS_MAP).map(([k,v])=><option key={k} value={k}>{v}</option>)}
-                          </select>
+                          <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
+                            {orderPhone && (
+                              <a href={`https://wa.me/${orderPhone.replace(/\D/g,'')}?text=${waMsg}`} target="_blank" rel="noopener noreferrer"
+                                style={{ display:'flex', alignItems:'center', gap:5, background:'#25d366', color:'#fff', borderRadius:20, padding:'5px 12px', fontSize:12, fontWeight:700, textDecoration:'none', flexShrink:0 }}>
+                                <span style={{ fontSize:14 }}>💬</span> واتساب
+                              </a>
+                            )}
+                            <select value={order.status} onChange={e=>changeStatus(order,e.target.value)}
+                              style={{ border:`1.5px solid ${sc}`, borderRadius:20, padding:'4px 12px', color:sc, fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', outline:'none', background:'#fff' }}>
+                              {Object.entries(STATUS_MAP).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+                            </select>
+                          </div>
                         </div>
                         <div style={{ display:'flex', gap:16, marginBottom:10, flexWrap:'wrap', fontSize:13 }}>
                           {order.user_name&&<span style={{ color:'#555', display:'flex', alignItems:'center', gap:4 }}><UserIcon size={13} color="#888"/> {order.user_name}</span>}
-                          {(order.user_phone||det.phone)&&<span style={{ color:'#555', direction:'ltr' }}>📞 {order.user_phone||det.phone}</span>}
+                          {orderPhone&&<span style={{ color:'#555', direction:'ltr' }}>📞 {orderPhone}</span>}
                           {det.address&&<span style={{ color:'#555' }}>📍 {det.address}</span>}
                           {det.slot&&<span style={{ color:'#555' }}>🕐 {det.slot}</span>}
                           {det.payment&&<span style={{ color:'#555' }}>💳 {det.payment}</span>}
@@ -2969,6 +3110,21 @@
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', borderTop:'1px solid #f0f0f0', paddingTop:10 }}>
                           <span style={{ fontSize:13, color:'#888' }}>{order.items.reduce((s,i)=>s+i.qty,0)} عنصر{order.discount_amount>0?` · خصم ₪${Number(order.discount_amount).toFixed(2)}`:''}</span>
                           <span style={{ fontWeight:900, fontSize:17, color:G }}>₪{Number(order.total).toFixed(2)}</span>
+                        </div>
+                        {/* ملاحظة داخلية للإدارة */}
+                        <div style={{ marginTop:10, borderTop:'1px dashed #f0f0f0', paddingTop:10 }}>
+                          <div style={{ fontSize:11, fontWeight:700, color:'#bbb', marginBottom:5 }}>🔒 ملاحظة داخلية (للإدارة فقط)</div>
+                          <div style={{ display:'flex', gap:6 }}>
+                            <input value={adminNotes[noteKey]||''}
+                              onChange={e=>{const v=e.target.value;setAdminNotes(prev=>{const n={...prev,[noteKey]:v};lsSet('tq_admin_notes',n);return n;});}}
+                              placeholder="أضف ملاحظة خاصة بهذا الطلب..."
+                              style={{ flex:1, padding:'7px 10px', border:'1.5px dashed #e0e0e0', borderRadius:8, fontFamily:'Almarai,sans-serif', fontSize:12, outline:'none', color:'#555', background:'#fafafa' }}
+                            />
+                            {adminNotes[noteKey]&&(
+                              <button onClick={()=>{setAdminNotes(prev=>{const n={...prev};delete n[noteKey];lsSet('tq_admin_notes',n);return n;});}}
+                                style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'7px 10px', cursor:'pointer', color:'#e74c3c', fontSize:11, fontWeight:700, flexShrink:0 }}>مسح</button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -4147,7 +4303,7 @@
     );
   }
 
-  const DELIVERY_SLOTS = [
+  const DEFAULT_DELIVERY_SLOTS = [
     { id:'asap',  label:'أسرع وقت ممكن', sub:'30 – 60 دقيقة', icon:'⚡' },
     { id:'noon',  label:'الظهيرة',         sub:'12:00 – 14:00',  icon:'☀️' },
     { id:'eve',   label:'المساء',           sub:'17:00 – 20:00',  icon:'🌆' },
@@ -4163,12 +4319,13 @@
 
   /* ── CheckoutModal ────────────────────────────────────────────────────── */
   function CheckoutModal({ cart, products, appliedCoupon, userProfile, onConfirm, onClose }) {
+    const DELIVERY_SLOTS = lsGet('tq_delivery_slots', DEFAULT_DELIVERY_SLOTS);
     const [step,       setStep]       = useState(1);
     const [address,    setAddress]    = useState(userProfile?.address || '');
     const [phone,      setPhone]      = useState(userProfile?.phone   || '');
     const [notes,      setNotes]      = useState('');
     const [fieldError, setFieldError] = useState('');
-    const [slot,    setSlot]    = useState('asap');
+    const [slot,    setSlot]    = useState(DELIVERY_SLOTS[0]?.id || 'asap');
     const [payment, setPayment] = useState('cash');
 
     const items = Object.entries(cart).map(([id,qty])=>({ product:products.find(p=>p.id===Number(id)), qty })).filter(x=>x.product);
@@ -5925,10 +6082,10 @@
               <h4 style={{ fontWeight:800, fontSize:15, color:'#e2e8f0', marginBottom:18, paddingBottom:10, borderBottom:'2px solid rgba(8,166,203,0.3)' }}>
                 🕐 ساعات العمل
               </h4>
-              {[
+              {lsGet('tq_working_hours', [
                 { day:'السبت — الخميس', hours:'8:00 ص — 10:00 م' },
                 { day:'الجمعة',          hours:'9:00 ص — 11:00 م' },
-              ].map(({ day, hours }) => (
+              ]).map(({ day, hours }) => (
                 <div key={day} style={{ marginBottom:18 }}>
                   <div style={{ fontSize:13, fontWeight:700, color:'#cbd5e1', marginBottom:4 }}>{day}</div>
                   <div style={{ fontSize:14, color:GREEN, fontWeight:700 }}>{hours}</div>
@@ -6548,6 +6705,7 @@
           @keyframes badgePop{0%{transform:scale(0.5)}50%{transform:scale(1.25)}100%{transform:scale(1)}}
           @keyframes rippleOut{0%{transform:scale(0);opacity:0.5}100%{transform:scale(2.5);opacity:0}}
           @keyframes subtleBounce{0%{transform:translateY(0)}50%{transform:translateY(-3px)}100%{transform:translateY(0)}}
+          @keyframes newOrderPulse{0%,100%{box-shadow:0 2px 10px rgba(0,0,0,0.07)}50%{box-shadow:0 0 0 4px rgba(150,203,63,0.35),0 2px 10px rgba(0,0,0,0.07)}}
           @keyframes fadeIn{from{opacity:0}to{opacity:1}}
           .tq-skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);background-size:200% 100%;animation:skeletonShimmer 1.5s ease-in-out infinite;border-radius:8px}
           .tq-cat-scroll{scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
