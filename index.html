@@ -1477,27 +1477,31 @@
     );
   }
 
-  function SalesChart({ products }) {
+  function SalesChart({ orders }) {
     const DAYS = ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'];
-    const today = new Date().getDay();
-    const seed  = d => (((Math.sin(d*9301+49297)*233280)%1)+1)/2;
-    const base  = Math.max(products.length*3, 30);
-    const data  = Array.from({length:7},(_,i)=>{
-      const dayIdx=(today-6+i+7)%7;
-      return { day:DAYS[dayIdx], val:Math.round(seed(dayIdx+1)*base+15), isToday:i===6 };
+    const now = new Date();
+    const data = Array.from({length:7},(_,i)=>{
+      const d = new Date(now); d.setDate(d.getDate()-6+i);
+      const dayStr = d.toDateString();
+      const dayOrders = (orders||[]).filter(o=>o.status!=='cancelled'&&new Date(o.date).toDateString()===dayStr);
+      return { day:DAYS[d.getDay()], val:Math.round(dayOrders.reduce((s,o)=>s+Number(o.total),0)), count:dayOrders.length, isToday:i===6 };
     });
-    const peak = Math.max(...data.map(d=>d.val));
+    const peak = Math.max(...data.map(d=>d.val),1);
     return (
       <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
-        <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:20, display:'flex', alignItems:'center', gap:8 }}>
-          <BarChartIcon size={17} color={D}/> مبيعات آخر 7 أيام
-        </h2>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+          <h2 style={{ fontSize:16, fontWeight:800, color:D, display:'flex', alignItems:'center', gap:8 }}>
+            <BarChartIcon size={17} color={D}/> مبيعات آخر 7 أيام
+          </h2>
+          <span style={{ fontSize:12, color:'#888' }}>₪{data.reduce((s,d)=>s+d.val,0).toLocaleString('ar-EG')} إجمالي الأسبوع</span>
+        </div>
         <div style={{ display:'flex', gap:10, alignItems:'flex-end', height:150, direction:'ltr' }}>
           {data.map((d,i)=>(
             <div key={i} style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:5 }}>
-              <span style={{ fontSize:11, fontWeight:700, color:d.isToday?G:'#999' }}>₪{d.val}</span>
-              <div style={{ width:'100%', borderRadius:'5px 5px 0 0', background:d.isToday?`linear-gradient(180deg,${G},${T})`:'#e8f5e9', height:`${(d.val/peak)*110}px`, transition:'height 0.5s ease' }}/>
+              <span style={{ fontSize:11, fontWeight:700, color:d.isToday?G:'#999' }}>{d.val>0?`₪${d.val}`:'-'}</span>
+              <div title={`${d.count} طلب`} style={{ width:'100%', borderRadius:'5px 5px 0 0', background:d.isToday?`linear-gradient(180deg,${G},${T})`:d.val>0?'#e8f5e9':'#f5f5f5', height:`${d.val>0?(d.val/peak)*110:4}px`, transition:'height 0.5s ease', minHeight:4 }}/>
               <span style={{ fontSize:11, color:d.isToday?G:'#aaa', fontWeight:d.isToday?800:500 }}>{d.day}</span>
+              {d.count>0&&<span style={{ fontSize:9, color:'#bbb' }}>{d.count} طلب</span>}
             </div>
           ))}
         </div>
@@ -1756,6 +1760,9 @@
     const [deleteConfirm, setDeleteConfirm] = useStateAdmin(null);
     const [adminW, setAdminW]             = useStateAdmin(window.innerWidth);
     const [broadcastMsg, setBroadcastMsg] = useStateAdmin('');
+    const [orderStatusFilter, setOrderStatusFilter] = useStateAdmin('all');
+    const [orderSearch, setOrderSearch] = useStateAdmin('');
+    const [customerSearch, setCustomerSearch] = useStateAdmin('');
     const nextId = useRefAdmin(Math.max(...products.map(p=>p.id))+1);
     const csvImportRef = useRefAdmin();
     useEffect(()=>{
@@ -1846,8 +1853,13 @@
     const catCounts       = window.CATEGORIES.filter(c=>c.id!=='all').map(c=>({...c,count:products.filter(p=>p.category===c.id).length}));
     const discountedCount = products.filter(p=>p.discount>0).length;
     const lowStockCount   = products.filter(p=>p.stock<15).length;
-    const totalRevenue = orders ? orders.reduce((s,o)=>s+Number(o.total),0) : 0;
-    const avgOrder     = orders && orders.length ? totalRevenue/orders.length : 0;
+    const activeOrders = (orders||[]).filter(o=>o.status!=='cancelled');
+    const totalRevenue = activeOrders.reduce((s,o)=>s+Number(o.total),0);
+    const avgOrder     = activeOrders.length ? totalRevenue/activeOrders.length : 0;
+    const todayStr     = new Date().toDateString();
+    const todayOrders  = activeOrders.filter(o=>new Date(o.date).toDateString()===todayStr);
+    const todayRevenue = todayOrders.reduce((s,o)=>s+Number(o.total),0);
+    const pendingCount = (orders||[]).filter(o=>o.status==='pending').length;
     const topProducts  = (() => {
       const cnt = {};
       (orders||[]).forEach(o=>o.items.forEach(i=>{ cnt[i.id]=(cnt[i.id]||0)+i.qty; }));
@@ -1858,9 +1870,12 @@
     const sideItems = [
       { id:'dashboard', label:'لوحة التحكم', icon:<BarChartIcon    size={18}/> },
       { id:'products',  label:'المنتجات',    icon:<PackageIcon     size={18}/> },
-      { id:'orders',    label:'الطلبات',     icon:<ShoppingBagIcon size={18}/> },
+      { id:'orders',    label:'الطلبات',     icon:<ShoppingBagIcon size={18}/>, badge:pendingCount||0 },
+      { id:'customers', label:'العملاء',     icon:<UserIcon        size={18}/> },
+      { id:'reports',   label:'التقارير',    icon:<LayersIcon      size={18}/> },
       { id:'offers',    label:'العروض',      icon:<TagIcon         size={18}/> },
       { id:'coupons',   label:'الكوبونات',   icon:<PercentIcon     size={18}/> },
+      { id:'reviews',   label:'المراجعات',   icon:<StarIcon        size={18}/> },
       { id:'loyalty',   label:'النقاط',      icon:<StarIcon        size={18}/> },
       { id:'settings',  label:'الإعدادات',   icon:<SettingsIcon    size={18}/> },
     ];
@@ -1886,8 +1901,9 @@
             <nav style={{ display:'flex', overflowX:'auto', padding:'6px 8px', gap:4 }}>
               {sideItems.map(s=>(
                 <button key={s.id} onClick={()=>setTab(s.id)}
-                  style={{ flexShrink:0, padding:'7px 12px', background:tab===s.id?G:'transparent', border:tab===s.id?'none':'1px solid var(--border)', borderRadius:20, display:'flex', alignItems:'center', gap:6, cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700, color:tab===s.id?'#fff':'var(--text2)', transition:'all 0.18s', whiteSpace:'nowrap' }}>
+                  style={{ flexShrink:0, padding:'7px 12px', background:tab===s.id?G:'transparent', border:tab===s.id?'none':'1px solid var(--border)', borderRadius:20, display:'flex', alignItems:'center', gap:6, cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700, color:tab===s.id?'#fff':'var(--text2)', transition:'all 0.18s', whiteSpace:'nowrap', position:'relative' }}>
                   <span style={{ color:tab===s.id?'#fff':'var(--text3)' }}>{s.icon}</span>{s.label}
+                  {s.badge>0&&<span style={{ background:'#e74c3c', color:'#fff', borderRadius:10, padding:'0 5px', fontSize:10, fontWeight:900, minWidth:16, textAlign:'center', lineHeight:'16px' }}>{s.badge}</span>}
                 </button>
               ))}
             </nav>
@@ -1907,6 +1923,7 @@
               {sideItems.map(s=>(
                 <button key={s.id} onClick={()=>setTab(s.id)} style={{ width:'100%', padding:'11px 14px', background:tab===s.id?G+'18':'transparent', border:'none', borderRadius:10, display:'flex', alignItems:'center', gap:10, cursor:'pointer', fontFamily:'Almarai,sans-serif', fontSize:14, fontWeight:tab===s.id?700:500, color:tab===s.id?G:'var(--text2)', marginBottom:4, transition:'all 0.18s', textAlign:'right' }}>
                   <span style={{ color:tab===s.id?G:'var(--text3)' }}>{s.icon}</span>{s.label}
+                  {s.badge>0&&<span style={{ marginRight:'auto', background:'#e74c3c', color:'#fff', borderRadius:10, padding:'0 6px', fontSize:10, fontWeight:900, minWidth:18, textAlign:'center', lineHeight:'18px' }}>{s.badge}</span>}
                 </button>
               ))}
             </nav>
@@ -1923,14 +1940,16 @@
             <div>
               <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><BarChartIcon size={22} color={D}/> لوحة التحكم</h1>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))', gap:16, marginBottom:28 }}>
-                <StatCard label="إجمالي المنتجات" value={products.length}            icon={<PackageIcon     size={26} color={T}/>}      color={T}/>
-                <StatCard label="منتجات بخصم"      value={discountedCount}            icon={<TagIcon         size={26} color="#e67e22"/>} color="#e67e22"/>
-                <StatCard label="إجمالي الطلبات"   value={orders?orders.length:0}    icon={<ShoppingBagIcon size={26} color="#8e44ad"/>} color="#8e44ad"/>
+                <StatCard label="طلبات اليوم"       value={todayOrders.length}         icon={<ShoppingBagIcon size={26} color={T}/>}      color={T}/>
+                <StatCard label="إيرادات اليوم"     value={`₪${todayRevenue.toFixed(0)}`} icon={<BarChartIcon size={26} color={G}/>}     color={G}/>
+                <StatCard label="طلبات معلقة"       value={pendingCount}               icon={<ClockIcon       size={26} color="#e67e22"/>} color="#e67e22"/>
+                <StatCard label="إجمالي الطلبات"   value={activeOrders.length}        icon={<ShoppingBagIcon size={26} color="#8e44ad"/>} color="#8e44ad"/>
                 <StatCard label="إجمالي الإيرادات" value={`₪${totalRevenue.toFixed(0)}`} icon={<PercentIcon size={26} color={G}/>}      color={G}/>
-                <StatCard label="متوسط الطلب"      value={`₪${avgOrder.toFixed(0)}`} icon={<BarChartIcon    size={26} color={T}/>}      color={T}/>
-                <StatCard label="مخزون منخفض"      value={lowStockCount}             icon={<AlertIcon       size={26} color="#e74c3c"/>} color="#e74c3c"/>
+                <StatCard label="متوسط الطلب"      value={`₪${avgOrder.toFixed(0)}`}  icon={<BarChartIcon    size={26} color={T}/>}      color={T}/>
+                <StatCard label="إجمالي المنتجات"  value={products.length}            icon={<PackageIcon     size={26} color={T}/>}      color={T}/>
+                <StatCard label="مخزون منخفض"      value={lowStockCount}              icon={<AlertIcon       size={26} color="#e74c3c"/>} color="#e74c3c"/>
               </div>
-              <SalesChart products={products}/>
+              <SalesChart orders={orders}/>
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:18, display:'flex', alignItems:'center', gap:8 }}><LayersIcon size={17} color={D}/> توزيع المنتجات بالتصنيف</h2>
                 <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
@@ -2852,43 +2871,104 @@
             </div>
           )}
 
-          {tab==='orders' && (
+          {tab==='orders' && (()=>{
+            const STATUS_MAP = {pending:'قيد الانتظار',confirmed:'تم التأكيد',preparing:'جار التحضير',ready:'جاهز للتوصيل',delivered:'تم التسليم',cancelled:'ملغي'};
+            const STATUS_CLR = {pending:'#e67e22',confirmed:'#3498db',preparing:'#08a6cb',ready:'#8e44ad',delivered:'#27ae60',cancelled:'#e74c3c'};
+            const oFilter = orderStatusFilter||'all';
+            const oSearch = orderSearch||'';
+            const filtered = (orders||[]).filter(o=>{
+              if(oFilter!=='all'&&o.status!==oFilter) return false;
+              if(oSearch){
+                const q=oSearch.toLowerCase();
+                if(!((o.user_name||'').toLowerCase().includes(q)||(o.user_phone||'').includes(q)||String(o.id).includes(q))) return false;
+              }
+              return true;
+            });
+            const statusCounts={};(orders||[]).forEach(o=>{statusCounts[o.status]=(statusCounts[o.status]||0)+1;});
+            const changeStatus=async(order,s)=>{
+              const prev=order.status;
+              setOrders(p=>p.map(o=>o.id===order.id?{...o,status:s}:o));
+              const {error}=await window._sb.from('orders').update({status:s}).eq('id',order.id);
+              if(error){setOrders(p=>p.map(o=>o.id===order.id?{...o,status:prev}:o));showToast('❌ خطأ: '+error.message,'#e74c3c');return;}
+              if(s==='confirmed'&&prev!=='confirmed'){
+                for(const item of order.items){
+                  const p=products.find(x=>x.id===item.id);
+                  if(p){
+                    const ns=Math.max(0,p.stock-item.qty);
+                    await window._sb.from('products').update({stock:ns}).eq('id',item.id);
+                    setProducts(pr=>pr.map(x=>x.id===item.id?{...x,stock:ns}:x));
+                  }
+                }
+                showToast('✅ تم تأكيد الطلب وخصم المخزون');
+              } else { showToast('✅ تم تحديث حالة الطلب'); }
+            };
+            const parseNotes=(notes)=>{
+              if(!notes) return {};
+              const parts=notes.split(' | ');
+              const r={};
+              parts.forEach(p=>{
+                if(p.startsWith('📍')) r.address=p.slice(2).trim();
+                else if(p.startsWith('📞')) r.phone=p.slice(2).trim();
+                else if(p.startsWith('🕐')) r.slot=p.slice(2).trim();
+                else if(p.startsWith('💳')) r.payment=p.slice(2).trim();
+                else if(p.trim()) r.note=p.trim();
+              });
+              return r;
+            };
+            return (
             <div>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:24 }}>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
                 <h1 style={{ fontSize:22, fontWeight:900, color:D, display:'flex', alignItems:'center', gap:10 }}><ShoppingBagIcon size={22} color={D}/> الطلبات</h1>
-                {orders && orders.length>0 && <span style={{ background:G+'18', color:G, borderRadius:20, padding:'4px 14px', fontSize:13, fontWeight:700 }}>{orders.length} طلب</span>}
+                <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+                  {(orders||[]).length>0 && <span style={{ background:G+'18', color:G, borderRadius:20, padding:'4px 14px', fontSize:13, fontWeight:700 }}>{filtered.length}/{(orders||[]).length}</span>}
+                </div>
               </div>
-              {(!orders||orders.length===0) ? (
+              <div style={{ display:'flex', gap:8, marginBottom:16, flexWrap:'wrap' }}>
+                <input value={oSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="بحث بالاسم أو الهاتف أو رقم الطلب..." style={{ flex:1, minWidth:180, padding:'9px 14px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none' }} onFocus={e=>e.target.style.borderColor=T} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+              </div>
+              <div style={{ display:'flex', gap:6, marginBottom:20, flexWrap:'wrap' }}>
+                {[{id:'all',label:'الكل'},...Object.entries(STATUS_MAP).map(([id,label])=>({id,label}))].map(s=>(
+                  <button key={s.id} onClick={()=>setOrderStatusFilter(s.id)} style={{ padding:'6px 14px', borderRadius:20, border:oFilter===s.id?'none':`1.5px solid #e0e0e0`, background:oFilter===s.id?(STATUS_CLR[s.id]||G):'#fff', color:oFilter===s.id?'#fff':(STATUS_CLR[s.id]||'#666'), fontFamily:'Almarai,sans-serif', fontSize:12, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', gap:4 }}>
+                    {s.label}{statusCounts[s.id]?` (${statusCounts[s.id]})`:''}
+                  </button>
+                ))}
+              </div>
+              {filtered.length===0 ? (
                 <div style={{ textAlign:'center', padding:'60px 20px', background:'#fff', borderRadius:16, boxShadow:'0 2px 12px rgba(0,0,0,0.07)' }}>
                   <ShoppingBagIcon size={56} color="#e0e0e0"/>
-                  <p style={{ fontSize:16, fontWeight:700, color:'#ccc', marginTop:16 }}>لا توجد طلبات بعد</p>
-                  <p style={{ fontSize:13, color:'#ddd', marginTop:6 }}>ستظهر الطلبات هنا عند إتمام العملاء عمليات الشراء</p>
+                  <p style={{ fontSize:16, fontWeight:700, color:'#ccc', marginTop:16 }}>{oSearch||oFilter!=='all'?'لا توجد نتائج':'لا توجد طلبات بعد'}</p>
                 </div>
               ) : (
                 <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-                  {orders.map(order=>{
-                    const sc = {pending:'#e67e22',confirmed:'#3498db',preparing:'#08a6cb',ready:'#8e44ad',delivered:'#27ae60',cancelled:'#e74c3c'}[order.status]||'#888';
+                  {filtered.map(order=>{
+                    const sc = STATUS_CLR[order.status]||'#888';
+                    const det = parseNotes(order.notes);
                     return (
-                      <div key={order.id} style={{ background:'#fff', borderRadius:16, padding:'16px 20px', boxShadow:'0 2px 10px rgba(0,0,0,0.07)', border:`1.5px solid ${sc}22` }}>
-                        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
+                      <div key={order.id} style={{ background:'#fff', borderRadius:16, padding:'16px 20px', boxShadow:'0 2px 10px rgba(0,0,0,0.07)', borderRight:`4px solid ${sc}` }}>
+                        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10, flexWrap:'wrap', gap:8 }}>
                           <div>
-                            <span style={{ fontWeight:800, color:D, fontSize:15 }}>طلب #{String(order.id).slice(-4)}</span>
+                            <span style={{ fontWeight:800, color:D, fontSize:15 }}>طلب #{String(order.id).slice(-5)}</span>
                             <span style={{ fontSize:12, color:'#aaa', marginRight:10 }}>{new Date(order.date).toLocaleString('ar-SA')}</span>
                           </div>
-                          <select value={order.status} onChange={async e=>{ const s=e.target.value; const prev=order.status; setOrders(p=>p.map(o=>o.id===order.id?{...o,status:s}:o)); const {error}=await window._sb.from('orders').update({status:s}).eq('id',order.id); if(error){setOrders(p=>p.map(o=>o.id===order.id?{...o,status:prev}:o)); alert('خطأ في تحديث الحالة: '+error.message);} }}
+                          <select value={order.status} onChange={e=>changeStatus(order,e.target.value)}
                             style={{ border:`1.5px solid ${sc}`, borderRadius:20, padding:'4px 12px', color:sc, fontFamily:'Almarai,sans-serif', fontSize:13, fontWeight:700, cursor:'pointer', outline:'none', background:'#fff' }}>
-                            <option value="pending">قيد الانتظار</option>
-                            <option value="confirmed">تم التأكيد</option>
-                            <option value="preparing">جار التحضير</option>
-                            <option value="ready">جاهز للتوصيل</option>
-                            <option value="delivered">تم التسليم</option>
-                            <option value="cancelled">ملغي</option>
+                            {Object.entries(STATUS_MAP).map(([k,v])=><option key={k} value={k}>{v}</option>)}
                           </select>
                         </div>
-                        <div style={{ fontSize:13, color:'#666', marginBottom:10, lineHeight:1.6 }}>{order.items.map(i=>`${i.name} x${i.qty}`).join(' · ')}</div>
-                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                          <span style={{ fontSize:13, color:'#888' }}>{order.items.reduce((s,i)=>s+i.qty,0)} عنصر</span>
-                          <span style={{ fontWeight:800, fontSize:16, color:G }}>₪{Number(order.total).toFixed(2)}</span>
+                        <div style={{ display:'flex', gap:16, marginBottom:10, flexWrap:'wrap', fontSize:13 }}>
+                          {order.user_name&&<span style={{ color:'#555', display:'flex', alignItems:'center', gap:4 }}><UserIcon size={13} color="#888"/> {order.user_name}</span>}
+                          {(order.user_phone||det.phone)&&<span style={{ color:'#555', direction:'ltr' }}>📞 {order.user_phone||det.phone}</span>}
+                          {det.address&&<span style={{ color:'#555' }}>📍 {det.address}</span>}
+                          {det.slot&&<span style={{ color:'#555' }}>🕐 {det.slot}</span>}
+                          {det.payment&&<span style={{ color:'#555' }}>💳 {det.payment}</span>}
+                        </div>
+                        {det.note&&<div style={{ fontSize:12, color:'#888', marginBottom:8, background:'#f8f9fa', borderRadius:8, padding:'6px 10px' }}>📝 {det.note}</div>}
+                        <div style={{ fontSize:13, color:'#666', marginBottom:10, lineHeight:1.8 }}>
+                          {order.items.map((i,idx)=><span key={idx} style={{ display:'inline-block', background:'#f5f5f5', borderRadius:6, padding:'2px 8px', marginLeft:4, marginBottom:4 }}>{i.name} ×{i.qty} <span style={{ color:G, fontWeight:700 }}>₪{(i.price*i.qty).toFixed(2)}</span></span>)}
+                        </div>
+                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', borderTop:'1px solid #f0f0f0', paddingTop:10 }}>
+                          <span style={{ fontSize:13, color:'#888' }}>{order.items.reduce((s,i)=>s+i.qty,0)} عنصر{order.discount_amount>0?` · خصم ₪${Number(order.discount_amount).toFixed(2)}`:''}</span>
+                          <span style={{ fontWeight:900, fontSize:17, color:G }}>₪{Number(order.total).toFixed(2)}</span>
                         </div>
                       </div>
                     );
@@ -2896,7 +2976,224 @@
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
+
+          {/* ── Customers Tab ── */}
+          {tab==='customers' && (()=>{
+            const custMap={};
+            (orders||[]).filter(o=>o.status!=='cancelled').forEach(o=>{
+              const key=o.user_id||o.user_name||'unknown';
+              if(!custMap[key]) custMap[key]={id:key,name:o.user_name||'-',phone:o.user_phone||'',orders:0,total:0,lastDate:o.date};
+              custMap[key].orders++;
+              custMap[key].total+=Number(o.total);
+              if(new Date(o.date)>new Date(custMap[key].lastDate)) custMap[key].lastDate=o.date;
+              if(o.user_phone&&!custMap[key].phone) custMap[key].phone=o.user_phone;
+            });
+            let custList=Object.values(custMap).sort((a,b)=>b.total-a.total);
+            const cq=customerSearch||'';
+            if(cq) custList=custList.filter(c=>(c.name||'').includes(cq)||(c.phone||'').includes(cq));
+            const totalCustomers=Object.keys(custMap).length;
+            return (
+            <div>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20, flexWrap:'wrap', gap:10 }}>
+                <h1 style={{ fontSize:22, fontWeight:900, color:D, display:'flex', alignItems:'center', gap:10 }}><UserIcon size={22} color={D}/> العملاء</h1>
+                <span style={{ background:T+'18', color:T, borderRadius:20, padding:'4px 14px', fontSize:13, fontWeight:700 }}>{totalCustomers} عميل</span>
+              </div>
+              <input value={cq} onChange={e=>setCustomerSearch(e.target.value)} placeholder="بحث بالاسم أو الهاتف..." style={{ width:'100%', maxWidth:400, padding:'9px 14px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13, outline:'none', marginBottom:20 }} onFocus={e=>e.target.style.borderColor=T} onBlur={e=>e.target.style.borderColor='#e0e0e0'}/>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))', gap:16, marginBottom:24 }}>
+                <StatCard label="إجمالي العملاء" value={totalCustomers} icon={<UserIcon size={26} color={T}/>} color={T}/>
+                <StatCard label="متوسط الإنفاق" value={`₪${totalCustomers?(Object.values(custMap).reduce((s,c)=>s+c.total,0)/totalCustomers).toFixed(0):'0'}`} icon={<BarChartIcon size={26} color={G}/>} color={G}/>
+                <StatCard label="عملاء متكررون" value={Object.values(custMap).filter(c=>c.orders>=2).length} icon={<RefreshIcon size={26} color="#8e44ad"/>} color="#8e44ad"/>
+              </div>
+              {custList.length===0 ? (
+                <div style={{ textAlign:'center', padding:'60px 20px', background:'#fff', borderRadius:16 }}>
+                  <UserIcon size={56} color="#e0e0e0"/>
+                  <p style={{ fontSize:16, fontWeight:700, color:'#ccc', marginTop:16 }}>لا يوجد عملاء بعد</p>
+                </div>
+              ) : (
+                <div style={{ background:'#fff', borderRadius:16, overflow:'hidden', boxShadow:'0 2px 10px rgba(0,0,0,0.07)' }}>
+                  <table style={{ width:'100%', borderCollapse:'collapse', fontFamily:'Almarai,sans-serif', fontSize:13 }}>
+                    <thead>
+                      <tr style={{ background:'#f8f9fa', borderBottom:'2px solid #e0e0e0' }}>
+                        <th style={{ padding:'12px 16px', textAlign:'right', fontWeight:800, color:D }}>العميل</th>
+                        <th style={{ padding:'12px 16px', textAlign:'center', fontWeight:800, color:D }}>الطلبات</th>
+                        <th style={{ padding:'12px 16px', textAlign:'center', fontWeight:800, color:D }}>الإنفاق</th>
+                        <th style={{ padding:'12px 16px', textAlign:'center', fontWeight:800, color:D }}>آخر طلب</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {custList.map(c=>(
+                        <tr key={c.id} style={{ borderBottom:'1px solid #f0f0f0' }}>
+                          <td style={{ padding:'12px 16px' }}>
+                            <div style={{ fontWeight:700, color:D }}>{c.name}</div>
+                            {c.phone&&<div style={{ fontSize:12, color:'#888', direction:'ltr', textAlign:'right' }}>{c.phone}</div>}
+                          </td>
+                          <td style={{ padding:'12px 16px', textAlign:'center' }}>
+                            <span style={{ background:c.orders>=3?G+'18':T+'18', color:c.orders>=3?G:T, borderRadius:20, padding:'2px 10px', fontWeight:700 }}>{c.orders}</span>
+                          </td>
+                          <td style={{ padding:'12px 16px', textAlign:'center', fontWeight:800, color:G }}>₪{c.total.toFixed(0)}</td>
+                          <td style={{ padding:'12px 16px', textAlign:'center', fontSize:12, color:'#888' }}>{new Date(c.lastDate).toLocaleDateString('ar-SA')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            );
+          })()}
+
+          {/* ── Reports Tab ── */}
+          {tab==='reports' && (()=>{
+            const active=(orders||[]).filter(o=>o.status!=='cancelled');
+            const now=new Date();
+            const todayS=now.toDateString();
+            const weekAgo=new Date(now);weekAgo.setDate(weekAgo.getDate()-7);
+            const monthAgo=new Date(now);monthAgo.setDate(monthAgo.getDate()-30);
+            const todayO=active.filter(o=>new Date(o.date).toDateString()===todayS);
+            const weekO=active.filter(o=>new Date(o.date)>=weekAgo);
+            const monthO=active.filter(o=>new Date(o.date)>=monthAgo);
+            const todayR=todayO.reduce((s,o)=>s+Number(o.total),0);
+            const weekR=weekO.reduce((s,o)=>s+Number(o.total),0);
+            const monthR=monthO.reduce((s,o)=>s+Number(o.total),0);
+            const catRevenue={};
+            active.forEach(o=>o.items.forEach(i=>{
+              const p=products.find(x=>x.id===i.id);
+              if(p){const cat=p.category;catRevenue[cat]=(catRevenue[cat]||0)+i.price*i.qty;}
+            }));
+            const catSorted=Object.entries(catRevenue).sort((a,b)=>b[1]-a[1]);
+            const maxCatR=catSorted[0]?catSorted[0][1]:1;
+            const catNames={dairy:'ألبان',produce:'خضار وفواكه',meat:'لحوم',bakery:'مخبوزات',beverages:'مشروبات',grains:'حبوب',snacks:'مسليات'};
+            const couponUsage={};
+            active.filter(o=>o.coupon_code).forEach(o=>{couponUsage[o.coupon_code]=(couponUsage[o.coupon_code]||0)+1;});
+            const couponSorted=Object.entries(couponUsage).sort((a,b)=>b[1]-a[1]).slice(0,5);
+            const topItems={};
+            active.forEach(o=>o.items.forEach(i=>{topItems[i.id]=(topItems[i.id]||{name:i.name,qty:0,revenue:0});topItems[i.id].qty+=i.qty;topItems[i.id].revenue+=i.price*i.qty;}));
+            const topByRev=Object.values(topItems).sort((a,b)=>b.revenue-a.revenue).slice(0,8);
+            const maxRev=topByRev[0]?topByRev[0].revenue:1;
+            return (
+            <div>
+              <h1 style={{ fontSize:22, fontWeight:900, color:D, marginBottom:24, display:'flex', alignItems:'center', gap:10 }}><LayersIcon size={22} color={D}/> التقارير والتحليلات</h1>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))', gap:16, marginBottom:28 }}>
+                <StatCard label="إيرادات اليوم" value={`₪${todayR.toFixed(0)}`} icon={<BarChartIcon size={26} color={G}/>} color={G}/>
+                <StatCard label="إيرادات الأسبوع" value={`₪${weekR.toFixed(0)}`} icon={<BarChartIcon size={26} color={T}/>} color={T}/>
+                <StatCard label="إيرادات الشهر" value={`₪${monthR.toFixed(0)}`} icon={<BarChartIcon size={26} color="#8e44ad"/>} color="#8e44ad"/>
+                <StatCard label="طلبات اليوم" value={todayO.length} icon={<ShoppingBagIcon size={26} color="#e67e22"/>} color="#e67e22"/>
+                <StatCard label="طلبات الأسبوع" value={weekO.length} icon={<ShoppingBagIcon size={26} color={T}/>} color={T}/>
+                <StatCard label="طلبات الشهر" value={monthO.length} icon={<ShoppingBagIcon size={26} color="#8e44ad"/>} color="#8e44ad"/>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:isMobile?'1fr':'1fr 1fr', gap:20, marginBottom:24 }}>
+                <div style={{ background:'#fff', borderRadius:16, padding:24, boxShadow:'0 2px 10px rgba(0,0,0,0.07)' }}>
+                  <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16 }}>الإيرادات حسب القسم</h2>
+                  <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                    {catSorted.map(([cat,rev])=>(
+                      <div key={cat} style={{ display:'flex', alignItems:'center', gap:10 }}>
+                        <span style={{ width:90, fontSize:12, fontWeight:600, color:'#555' }}>{catNames[cat]||cat}</span>
+                        <div style={{ flex:1, height:8, background:'#f0f0f0', borderRadius:4, overflow:'hidden' }}>
+                          <div style={{ height:'100%', borderRadius:4, background:`linear-gradient(90deg,${G},${T})`, width:`${(rev/maxCatR)*100}%` }}/>
+                        </div>
+                        <span style={{ fontSize:12, fontWeight:700, color:G, minWidth:60, textAlign:'left' }}>₪{rev.toFixed(0)}</span>
+                      </div>
+                    ))}
+                    {catSorted.length===0&&<p style={{ color:'#ccc', fontSize:13 }}>لا توجد بيانات بعد</p>}
+                  </div>
+                </div>
+                <div style={{ background:'#fff', borderRadius:16, padding:24, boxShadow:'0 2px 10px rgba(0,0,0,0.07)' }}>
+                  <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16 }}>أكثر المنتجات إيراداً</h2>
+                  <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+                    {topByRev.map((p,i)=>(
+                      <div key={i} style={{ display:'flex', alignItems:'center', gap:8 }}>
+                        <span style={{ width:18, height:18, borderRadius:'50%', background:i<3?[G,T,'#f39c12'][i]:'#eee', color:i<3?'#fff':'#888', display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, fontWeight:900, flexShrink:0 }}>{i+1}</span>
+                        <span style={{ flex:1, fontSize:12, fontWeight:600, color:'#555', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.name}</span>
+                        <span style={{ fontSize:11, color:'#888', minWidth:30, textAlign:'center' }}>×{p.qty}</span>
+                        <span style={{ fontSize:12, fontWeight:700, color:G, minWidth:55, textAlign:'left' }}>₪{p.revenue.toFixed(0)}</span>
+                      </div>
+                    ))}
+                    {topByRev.length===0&&<p style={{ color:'#ccc', fontSize:13 }}>لا توجد بيانات بعد</p>}
+                  </div>
+                </div>
+              </div>
+              {couponSorted.length>0 && (
+                <div style={{ background:'#fff', borderRadius:16, padding:24, boxShadow:'0 2px 10px rgba(0,0,0,0.07)', marginBottom:24 }}>
+                  <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16 }}>أكثر الكوبونات استخداماً</h2>
+                  <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
+                    {couponSorted.map(([code,cnt])=>(
+                      <div key={code} style={{ background:G+'12', border:`1.5px solid ${G}30`, borderRadius:12, padding:'10px 18px', display:'flex', flexDirection:'column', alignItems:'center', gap:4 }}>
+                        <span style={{ fontWeight:800, fontSize:14, color:D, letterSpacing:1 }}>{code}</span>
+                        <span style={{ fontSize:12, color:G, fontWeight:700 }}>{cnt} استخدام</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            );
+          })()}
+
+          {/* ── Reviews Tab ── */}
+          {tab==='reviews' && (()=>{
+            const allReviews = lsGet('tq_text_reviews', {});
+            const reviewsList=[];
+            Object.entries(allReviews).forEach(([pid,revs])=>{
+              const p=products.find(x=>x.id===Number(pid));
+              (revs||[]).forEach(r=>reviewsList.push({...r,productId:Number(pid),productName:p?p.name:`منتج #${pid}`}));
+            });
+            reviewsList.sort((a,b)=>new Date(b.date)-new Date(a.date));
+            const deleteReview=(pid,rid)=>{
+              const all=lsGet('tq_text_reviews',{});
+              if(all[pid]) all[pid]=all[pid].filter(r=>r.id!==rid);
+              lsSet('tq_text_reviews',all);
+              showToast('تم حذف المراجعة');
+              setTab('reviews');
+            };
+            const avgAll=reviewsList.length?reviewsList.reduce((s,r)=>s+r.stars,0)/reviewsList.length:0;
+            return (
+            <div>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20, flexWrap:'wrap', gap:10 }}>
+                <h1 style={{ fontSize:22, fontWeight:900, color:D, display:'flex', alignItems:'center', gap:10 }}><StarIcon size={22} color="#f0c040"/> إدارة المراجعات</h1>
+                <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+                  <span style={{ background:'#fff8e1', color:'#f39c12', borderRadius:20, padding:'4px 14px', fontSize:13, fontWeight:700 }}>{reviewsList.length} مراجعة</span>
+                  {avgAll>0&&<span style={{ background:G+'18', color:G, borderRadius:20, padding:'4px 14px', fontSize:13, fontWeight:700 }}>متوسط {avgAll.toFixed(1)} ★</span>}
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))', gap:16, marginBottom:24 }}>
+                <StatCard label="إجمالي المراجعات" value={reviewsList.length} icon={<StarIcon size={26} color="#f0c040"/>} color="#f39c12"/>
+                <StatCard label="5 نجوم" value={reviewsList.filter(r=>r.stars===5).length} icon={<StarIcon size={26} color={G}/>} color={G}/>
+                <StatCard label="1-2 نجمة" value={reviewsList.filter(r=>r.stars<=2).length} icon={<StarIcon size={26} color="#e74c3c"/>} color="#e74c3c"/>
+              </div>
+              {reviewsList.length===0 ? (
+                <div style={{ textAlign:'center', padding:'60px 20px', background:'#fff', borderRadius:16 }}>
+                  <StarIcon size={56} color="#e0e0e0"/>
+                  <p style={{ fontSize:16, fontWeight:700, color:'#ccc', marginTop:16 }}>لا توجد مراجعات بعد</p>
+                </div>
+              ) : (
+                <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                  {reviewsList.map(r=>(
+                    <div key={r.id} style={{ background:'#fff', borderRadius:14, padding:'14px 18px', boxShadow:'0 2px 8px rgba(0,0,0,0.06)', borderRight:`4px solid ${r.stars>=4?G:r.stars===3?'#f39c12':'#e74c3c'}` }}>
+                      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8, flexWrap:'wrap', gap:8 }}>
+                        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                          <span style={{ fontWeight:800, fontSize:14, color:D }}>{r.author}</span>
+                          <span style={{ background:T+'14', color:T, borderRadius:8, padding:'2px 8px', fontSize:11, fontWeight:700 }}>{r.productName}</span>
+                          <div style={{ display:'flex', gap:2 }}>
+                            {[1,2,3,4,5].map(i=><StarIcon key={i} size={13} color="#f0c040" filled={i<=r.stars}/>)}
+                          </div>
+                        </div>
+                        <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+                          <span style={{ fontSize:11, color:'#aaa' }}>{new Date(r.date).toLocaleDateString('ar-SA')}</span>
+                          <button onClick={()=>deleteReview(r.productId,r.id)} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'4px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:4, fontFamily:'Almarai,sans-serif', fontSize:11, fontWeight:700, color:'#e74c3c' }}>
+                            <TrashIcon size={12} color="#e74c3c"/> حذف
+                          </button>
+                        </div>
+                      </div>
+                      <p style={{ fontSize:13, color:'#555', margin:0, lineHeight:1.7 }}>{r.text}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            );
+          })()}
         </div>
 
         {showAdd && <ProductFormModal onSave={handleAddProduct} onCancel={()=>setShowAdd(false)}/>}

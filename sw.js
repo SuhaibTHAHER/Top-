@@ -1,4 +1,4 @@
-const CACHE = 'tq-v30';
+const CACHE = 'tq-v31';
 const STATIC = [
   'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;900&family=Almarai:wght@300;400;700&display=swap',
 ];
