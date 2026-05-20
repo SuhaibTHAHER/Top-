@@ -2355,7 +2355,7 @@
               {/* ── عروض الكميات ── */}
               <div style={{ background:'var(--surface)', borderRadius:16, padding:24, boxShadow:'var(--card-shadow)', marginBottom:24 }}>
                 <h2 style={{ fontSize:16, fontWeight:800, color:D, marginBottom:16, display:'flex', alignItems:'center', gap:8 }}>📦 عروض الكميات</h2>
-                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "اشتري X قطعة من منتج معين واحصل على خصم".</div>
+                <div style={{ fontSize:13, color:'#888', marginBottom:16 }}>أنشئ عروض "كل X حبات بـ ₪Y" على منتج محدد.</div>
                 {(()=>{
                   const bulkDeals = lsGet('tq_bulk_deals', []);
                   const saveBulk = (deals) => lsSet('tq_bulk_deals', deals);
@@ -2365,18 +2365,22 @@
                         {bulkDeals.length===0 && <div style={{ textAlign:'center', padding:'16px', color:'#bbb', fontSize:14 }}>لا توجد عروض كميات — أضف واحداً!</div>}
                         {bulkDeals.map(d=>{
                           const prod = products.find(p=>p.id===d.productId);
+                          const originalTotal = prod ? (prod.price * d.minQty) : 0;
+                          const saving = d.bundlePrice ? (originalTotal - d.bundlePrice) : 0;
                           return (
-                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.enabled===false?'#f9f9f9':(d.color||G)+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.enabled===false?'#e0e0e0':(d.color||G)+'30'}`, opacity:d.enabled===false?0.6:1, flexWrap:'wrap', gap:8 }}>
+                          <div key={d.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:d.enabled===false?'#f9f9f9':G+'12', borderRadius:12, padding:'12px 16px', border:`1.5px solid ${d.enabled===false?'#e0e0e0':G+'30'}`, opacity:d.enabled===false?0.6:1, flexWrap:'wrap', gap:8 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
-                              {prod && prod.image ? <img src={prod.image} alt="" style={{ width:40, height:40, borderRadius:8, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:22 }}>📦</span>}
+                              {prod && prod.image ? <img src={prod.image} alt="" style={{ width:44, height:44, borderRadius:10, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:22 }}>📦</span>}
                               <div style={{ minWidth:0 }}>
                                 <div style={{ fontWeight:700, fontSize:14, color:D, display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
                                   {d.title}
                                   {d.enabled===false && <span style={{ fontSize:10, fontWeight:800, color:'#999', background:'#eee', borderRadius:10, padding:'2px 8px' }}>معطّل</span>}
                                 </div>
-                                <div style={{ fontSize:12, color:'#888' }}>
-                                  المنتج: {prod?prod.name:'(محذوف)'} · الحد الأدنى: {d.minQty} قطع · خصم: {d.discPct}%
-                                  {prod&&` · السعر: ₪${prod.price.toFixed(2)}`}
+                                <div style={{ fontSize:12, color:'#888', display:'flex', flexWrap:'wrap', gap:4, marginTop:2 }}>
+                                  <span>المنتج: {prod?prod.name:'(محذوف)'}</span>
+                                  <span>· {d.minQty} حبات بـ <b style={{ color:G }}>₪{Number(d.bundlePrice).toFixed(2)}</b></span>
+                                  {prod && <span>· بدل <span style={{ textDecoration:'line-through', color:'#ccc' }}>₪{originalTotal.toFixed(2)}</span></span>}
+                                  {saving>0 && <span style={{ color:'#e74c3c', fontWeight:700 }}>· توفير ₪{saving.toFixed(2)}</span>}
                                 </div>
                               </div>
                             </div>
@@ -2386,11 +2390,11 @@
                                 {d.enabled===false?'▶':'⏸'}
                               </button>
                               <button onClick={()=>{
-                                const newTitle=prompt('عنوان العرض الجديد:',d.title);
-                                if(!newTitle) return;
-                                const newQty=prompt('الحد الأدنى للكمية:',d.minQty);
-                                const newDisc=prompt('نسبة الخصم %:',d.discPct);
-                                const updated=bulkDeals.map(x=>x.id===d.id?{...x,title:newTitle,minQty:Number(newQty)||d.minQty,discPct:Number(newDisc)||d.discPct}:x);
+                                const newQty=prompt('الكمية:',d.minQty);
+                                const newPrice=prompt('سعر العرض (₪):',d.bundlePrice);
+                                const newTitle=prompt('عنوان العرض:',d.title);
+                                if(!newQty||!newPrice) return;
+                                const updated=bulkDeals.map(x=>x.id===d.id?{...x,title:newTitle||d.title,minQty:Number(newQty)||d.minQty,bundlePrice:Number(newPrice)||d.bundlePrice}:x);
                                 saveBulk(updated); showToast('✅ تم تعديل العرض'); setTab('offers');
                               }} style={{ background:T+'18', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><PencilIcon size={13} color={T}/></button>
                               <button onClick={()=>{ const updated=bulkDeals.filter(x=>x.id!==d.id); saveBulk(updated); showToast('تم حذف العرض','#e74c3c'); setTab('offers'); }} style={{ background:'#fce4ec', border:'none', borderRadius:8, padding:'6px 10px', cursor:'pointer' }}><TrashIcon size={14} color="#e74c3c"/></button>
@@ -2410,30 +2414,29 @@
                             </select>
                           </div>
                           <div>
-                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>الحد الأدنى</label>
-                            <input id="bulk-qty" type="number" min="2" defaultValue="3" style={{ width:70, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>الكمية</label>
+                            <input id="bulk-qty" type="number" min="2" defaultValue="5" style={{ width:70, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                           </div>
                           <div>
-                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>نسبة الخصم %</label>
-                            <input id="bulk-disc" type="number" min="1" max="90" defaultValue="10" style={{ width:70, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>سعر العرض (₪)</label>
+                            <input id="bulk-price" type="number" min="0.5" step="0.5" defaultValue="10" style={{ width:90, padding:'9px 10px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                           </div>
                           <div style={{ flex:1, minWidth:140 }}>
-                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>عنوان العرض</label>
-                            <input id="bulk-title" placeholder="مثال: اشتري 3 وفّر 10%" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
+                            <label style={{ fontSize:11, fontWeight:700, color:D, display:'block', marginBottom:4 }}>عنوان العرض (اختياري)</label>
+                            <input id="bulk-title" placeholder="يتم إنشاؤه تلقائياً" style={{ width:'100%', padding:'9px 12px', border:'1.5px solid #e0e0e0', borderRadius:10, fontFamily:'Almarai,sans-serif', fontSize:13 }}/>
                           </div>
                           <button onClick={()=>{
                             const productId=Number(document.getElementById('bulk-product').value);
                             if(!productId){showToast('اختر منتجاً','#e74c3c');return;}
-                            const qty=Number(document.getElementById('bulk-qty').value)||3;
-                            const disc=Number(document.getElementById('bulk-disc').value)||10;
-                            const title=document.getElementById('bulk-title').value.trim();
+                            const qty=Number(document.getElementById('bulk-qty').value)||5;
+                            const bundlePrice=Number(document.getElementById('bulk-price').value);
+                            if(!bundlePrice||bundlePrice<=0){showToast('أدخل سعر العرض','#e74c3c');return;}
                             const prod=products.find(p=>p.id===productId);
-                            if(!title&&prod){ document.getElementById('bulk-title').value=`اشترِ ${qty} ${prod.name} وفّر ${disc}%`; }
-                            const finalTitle=document.getElementById('bulk-title').value.trim()||`اشترِ ${qty} وفّر ${disc}%`;
-                            const newDeal={id:Date.now(),productId,minQty:qty,title:finalTitle,discPct:disc,color:G,enabled:true};
+                            const title=document.getElementById('bulk-title').value.trim()||`كل ${qty} ${prod?prod.name:''} بـ ₪${bundlePrice}`;
+                            const newDeal={id:Date.now(),productId,minQty:qty,bundlePrice,title,color:G,enabled:true};
                             const updated=[...bulkDeals,newDeal];
                             saveBulk(updated);
-                            showToast(`✅ تم إضافة عرض كمية لـ ${prod?prod.name:''}`);
+                            showToast(`✅ تم إضافة عرض: ${qty} ${prod?prod.name:''} بـ ₪${bundlePrice}`);
                             document.getElementById('bulk-title').value='';
                             document.getElementById('bulk-product').value='';
                             setTab('offers');
@@ -3028,6 +3031,7 @@
 
   /* ── BulkDealsSection ─────────────────────────────────────────────────── */
   function BulkDealsSection({ cart, products }) {
+    if (!BULK_DEALS.length) return null;
     return (
       <div style={{ marginBottom:32 }}>
         <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:16 }}>
@@ -3041,17 +3045,27 @@
             const prod = products.find(p=>p.id===deal.productId);
             const pct = Math.min(qty/deal.minQty, 1);
             const done = qty >= deal.minQty;
+            const originalTotal = prod ? prod.price * deal.minQty : 0;
+            const saving = deal.bundlePrice ? Math.max(0, originalTotal - deal.bundlePrice) : 0;
             return (
               <div key={deal.id} style={{ background:done?`linear-gradient(135deg,rgba(150,203,63,0.08),rgba(150,203,63,0.04))`:'#fff', borderRadius:14, padding:'16px', border:`1.5px solid ${done?GREEN+'60':'#e5e7eb'}`, transition:'all 0.3s', boxShadow:'0 2px 8px rgba(0,0,0,0.06)' }}>
-                <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
-                  {prod && prod.image ? <img src={prod.image} alt="" style={{ width:36, height:36, borderRadius:8, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:28 }}>📦</span>}
-                  <div style={{ fontSize:13, fontWeight:800, color:done?GREEN:DARK, lineHeight:1.35 }}>{deal.title}</div>
+                <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:8 }}>
+                  {prod && prod.image ? <img src={prod.image} alt="" style={{ width:40, height:40, borderRadius:10, objectFit:'cover', flexShrink:0 }}/> : <span style={{ fontSize:28 }}>📦</span>}
+                  <div>
+                    <div style={{ fontSize:13, fontWeight:800, color:done?GREEN:DARK, lineHeight:1.3 }}>{deal.title}</div>
+                    <div style={{ fontSize:11, color:'#999', marginTop:2 }}>
+                      {deal.bundlePrice && <><span style={{ color:GREEN, fontWeight:800 }}>₪{Number(deal.bundlePrice).toFixed(2)}</span> <span style={{ textDecoration:'line-through', color:'#ccc' }}>₪{originalTotal.toFixed(2)}</span></>}
+                    </div>
+                  </div>
                 </div>
+                {saving>0 && <div style={{ background:'#fce4ec', borderRadius:8, padding:'4px 10px', marginBottom:8, textAlign:'center', fontSize:11, fontWeight:700, color:'#e74c3c' }}>
+                  توفير ₪{saving.toFixed(2)} 🔥
+                </div>}
                 <div style={{ height:6, background:'#f1f5f9', borderRadius:4, overflow:'hidden', marginBottom:8 }}>
-                  <div style={{ height:'100%', background:done?`linear-gradient(90deg,${GREEN},#7fb82e)`:deal.color||GREEN, borderRadius:4, width:`${pct*100}%`, transition:'width 0.6s ease' }}/>
+                  <div style={{ height:'100%', background:done?`linear-gradient(90deg,${GREEN},#7fb82e)`:TEAL, borderRadius:4, width:`${pct*100}%`, transition:'width 0.6s ease' }}/>
                 </div>
                 <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, fontWeight:600 }}>
-                  <span style={{ color:done?GREEN:'#9ca3af' }}>{done?'✅ تم تفعيل العرض!':'أضف المزيد للخصم'}</span>
+                  <span style={{ color:done?GREEN:'#9ca3af' }}>{done?'✅ تم تفعيل العرض!':'أضف المزيد'}</span>
                   <span style={{ color:done?GREEN:'#9ca3af', fontWeight:700 }}>{qty}/{deal.minQty}</span>
                 </div>
               </div>
@@ -3783,7 +3797,17 @@
     const [payment, setPayment] = useState('cash');
 
     const items = Object.entries(cart).map(([id,qty])=>({ product:products.find(p=>p.id===Number(id)), qty })).filter(x=>x.product);
-    const subtotal = items.reduce((s,{product,qty})=>{ const p=product.discount>0?product.price*(1-product.discount/100):product.price; return s+p*qty; }, 0);
+    const subtotal = items.reduce((s,{product,qty})=>{
+      const unitPrice = product.discount>0 ? product.price*(1-product.discount/100) : product.price;
+      // تطبيق عروض الكميات (كل X حبات بـ ₪Y)
+      const deal = BULK_DEALS.find(d=>d.productId===product.id && d.bundlePrice);
+      if (deal && qty >= deal.minQty) {
+        const bundles = Math.floor(qty / deal.minQty);
+        const remainder = qty % deal.minQty;
+        return s + (bundles * deal.bundlePrice) + (remainder * unitPrice);
+      }
+      return s + unitPrice * qty;
+    }, 0);
     const couponD  = appliedCoupon ? (appliedCoupon.isPercent ? subtotal*appliedCoupon.value/100 : Math.min(appliedCoupon.value,subtotal)) : 0;
     const total    = Math.max(0, subtotal - couponD);
     const STEP_LABELS = ['التوصيل', 'الموعد', 'الدفع'];
@@ -4853,7 +4877,16 @@
       return () => { cancelled = true; };
     }, [items.map(i=>i.product.id).sort().join(',')]);
 
-    const total         = items.reduce((s,{product,qty})=>{ const p=product.discount>0?product.price*(1-product.discount/100):product.price; return s+p*qty; },0);
+    const total         = items.reduce((s,{product,qty})=>{
+      const unitPrice = product.discount>0 ? product.price*(1-product.discount/100) : product.price;
+      const deal = BULK_DEALS.find(d=>d.productId===product.id && d.bundlePrice);
+      if (deal && qty >= deal.minQty) {
+        const bundles = Math.floor(qty / deal.minQty);
+        const remainder = qty % deal.minQty;
+        return s + (bundles * deal.bundlePrice) + (remainder * unitPrice);
+      }
+      return s + unitPrice * qty;
+    },0);
     const totalOriginal = items.reduce((s,{product,qty})=>s+product.price*qty, 0);
     const savings       = totalOriginal - total;
     const [couponInput, setCouponInput] = useState('');
@@ -5954,7 +5987,15 @@
         checkoutBusy.current = false;
         return;
       }
-      const subtotal = items.reduce((s,i)=>s+i.price*i.qty, 0);
+      const subtotal = items.reduce((s,i)=>{
+        const deal = BULK_DEALS.find(d=>d.productId===i.id && d.bundlePrice);
+        if (deal && i.qty >= deal.minQty) {
+          const bundles = Math.floor(i.qty / deal.minQty);
+          const remainder = i.qty % deal.minQty;
+          return s + (bundles * deal.bundlePrice) + (remainder * i.price);
+        }
+        return s + i.price * i.qty;
+      }, 0);
       const discountAmount = appliedCoupon ? (appliedCoupon.isPercent ? subtotal*appliedCoupon.value/100 : appliedCoupon.value) : 0;
       const loyaltyUsed = data.loyaltyUsed || 0;
       const total = Math.max(0, subtotal - discountAmount - loyaltyUsed);
