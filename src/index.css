@@ -1,0 +1,121 @@
+/* ── Design Tokens ────────────────────────────────────────────────────────── */
+:root {
+  --bg:            #f7faef;
+  --surface:       #ffffff;
+  --surface2:      #f8f9fa;
+  --border:        #e8ecf0;
+  --text:          #2d3436;
+  --text2:         #546e7a;
+  --text3:         #94a3b8;
+  --input-bg:      #f8f9fa;
+  --input-border:  #dee2e6;
+  --card-shadow:   0 2px 12px rgba(0,0,0,0.07);
+  --scrollbar-track: #f1f1f1;
+}
+
+[data-theme="dark"] {
+  --bg:            #0f172a;
+  --surface:       #1e293b;
+  --surface2:      #1a2535;
+  --border:        #2d3e50;
+  --text:          #f1f5f9;
+  --text2:         #94a3b8;
+  --text3:         #475569;
+  --input-bg:      #1a2535;
+  --input-border:  #2d3e50;
+  --card-shadow:   0 2px 12px rgba(0,0,0,0.3);
+  --scrollbar-track: #1e293b;
+}
+
+/* ── Reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  font-family: 'Almarai', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.25s, color 0.25s;
+}
+
+input, button, select, textarea { font-family: 'Almarai', sans-serif; }
+h1, h2, h3, h4 { font-family: 'Cairo', sans-serif; }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar       { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: #96cb3f; border-radius: 4px; }
+
+/* ── Keyframes ───────────────────────────────────────────────────────────── */
+@keyframes drawerIn       { from { transform: translateX(100%) }    to { transform: translateX(0) } }
+@keyframes toastUp        { from { opacity:0; transform:translateX(-50%) translateY(12px) } to { opacity:1; transform:translateX(-50%) translateY(0) } }
+@keyframes pulseDot       { 0%,100% { opacity:1 } 50% { opacity:0.35 } }
+@keyframes fadeDown       { from { opacity:0; transform:translateY(-8px) } to { opacity:1; transform:translateY(0) } }
+@keyframes slideUp        { from { transform:translateY(100%) }  to { transform:translateY(0) } }
+@keyframes aiSlideUp      { from { opacity:0; transform:translateY(20px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } }
+@keyframes cardIn         { from { opacity:0; transform:translateY(22px) scale(0.95) } to { opacity:1; transform:translateY(0) scale(1) } }
+@keyframes tickerScroll   { 0% { transform:translateX(0) } 100% { transform:translateX(-50%) } }
+@keyframes stockPulse     { 0%,100% { opacity:1;transform:scale(1) } 50% { opacity:.75;transform:scale(1.08) } }
+@keyframes skeletonShimmer{ 0% { background-position:-200% 0 } 100% { background-position:200% 0 } }
+@keyframes badgePop       { 0% { transform:scale(0.5) } 50% { transform:scale(1.25) } 100% { transform:scale(1) } }
+@keyframes rippleOut      { 0% { transform:scale(0);opacity:0.5 } 100% { transform:scale(2.5);opacity:0 } }
+@keyframes subtleBounce   { 0% { transform:translateY(0) } 50% { transform:translateY(-3px) } 100% { transform:translateY(0) } }
+@keyframes newOrderPulse  { 0%,100% { box-shadow:0 2px 10px rgba(0,0,0,0.07) } 50% { box-shadow:0 0 0 4px rgba(150,203,63,0.35),0 2px 10px rgba(0,0,0,0.1) } }
+@keyframes fadeIn         { from { opacity:0 } to { opacity:1 } }
+@keyframes aiDot          { 0%,60%,100% { transform:translateY(0);opacity:.6 } 30% { transform:translateY(-7px);opacity:1 } }
+@keyframes splashPulse    { 0%,100% { transform:scale(1);opacity:1 } 50% { transform:scale(1.04);opacity:.9 } }
+
+/* ── Utility Classes ─────────────────────────────────────────────────────── */
+.tq-skeleton {
+  background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.tq-cat-scroll {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+.tq-cat-scroll::-webkit-scrollbar { display: none; }
+.tq-cat-scroll > * { scroll-snap-align: start; }
+
+.tq-scroll-fade { position: relative; }
+.tq-scroll-fade::before,
+.tq-scroll-fade::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 28px;
+  z-index: 2;
+  pointer-events: none;
+}
+.tq-scroll-fade::before { right: 0; background: linear-gradient(to right, transparent, var(--bg)); }
+.tq-scroll-fade::after  { left:  0; background: linear-gradient(to left,  transparent, var(--bg)); }
+
+.tq-btn-press { transition: transform 0.1s ease !important; }
+.tq-btn-press:active { transform: scale(0.95) !important; }
+
+.tq-card-hover { transition: transform 0.22s ease, box-shadow 0.22s ease; }
+
+.tq-smooth-scroll { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+.tq-smooth-scroll::-webkit-scrollbar { display: none; }
+
+/* ── Print ───────────────────────────────────────────────────────────────── */
+@media print {
+  body > *:not(#print-receipt) { display: none !important; }
+  #print-receipt { position: fixed !important; inset: 0 !important; z-index: 99999 !important; }
+}
+
+/* ── Mobile ──────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .tq-toast-mobile { bottom: 80px !important; }
+}
+
+/* ── AI Chat breakpoint ──────────────────────────────────────────────────── */
+@media (min-width: 520px) {
+  .ai-wrap {
+    border-radius: 22px !important;
+    margin-bottom: 24px !important;
+    max-height: 88vh !important;
+  }
+}
