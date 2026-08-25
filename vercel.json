@@ -1,4 +1,7 @@
 {
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "installCommand": "npm install",
   "headers": [
     {
       "source": "/(.*)",
@@ -40,12 +43,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/dairy",     "destination": "/#dairy" },
-    { "source": "/produce",   "destination": "/#produce" },
-    { "source": "/meat",      "destination": "/#meat" },
-    { "source": "/bakery",    "destination": "/#bakery" },
-    { "source": "/beverages", "destination": "/#beverages" },
-    { "source": "/grains",    "destination": "/#grains" },
-    { "source": "/snacks",    "destination": "/#snacks" }
+    { "source": "/((?!assets|logo\\.png|og-image\\.svg|sitemap\\.xml|robots\\.txt|favicon\\.ico).*)", "destination": "/index.html" }
   ]
 }
