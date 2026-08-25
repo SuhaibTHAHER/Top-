@@ -190,6 +190,8 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           </div>
 
           {/* Fields */}
+          <form onSubmit={e => { e.preventDefault(); mode === 'login' ? doLogin() : doRegister(); }}
+            style={{ display: 'contents' }}>
           <div style={{ padding: '16px 28px 8px', display: 'flex', flexDirection: 'column', gap: 14 }}>
             {mode === 'register' && (
               <div>
@@ -204,7 +206,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
               <input value={form.phone} onChange={e => upd('phone', e.target.value)}
                 onFocus={() => setFocused('phone')} onBlur={() => setFocused('')}
                 placeholder="0599123456 أو +966599123456" dir="ltr" style={inp('phone', { textAlign: 'right' })}
-                onKeyDown={e => mode === 'login' && e.key === 'Enter' && doLogin()}/>
+                />
             </div>
             <div>
               <label style={{ fontSize: 13, fontWeight: 700, color: '#374151', display: 'block', marginBottom: 6 }}>كلمة المرور *</label>
@@ -212,7 +214,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
                 <input type={showPass ? 'text' : 'password'} value={form.password} onChange={e => upd('password', e.target.value)}
                   onFocus={() => setFocused('pass')} onBlur={() => setFocused('')}
                   placeholder="••••••••" style={inp('pass', { paddingLeft: 44 })}
-                  onKeyDown={e => e.key === 'Enter' && (mode === 'login' ? doLogin() : doRegister())}/>
+                  />
                 <button onClick={() => setShowPass(v => !v)} aria-label={showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                   style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1 }}>
                   {showPass ? <EyeOffIcon size={18} color="#94a3b8"/> : <EyeIcon size={18} color="#94a3b8"/>}
@@ -224,7 +226,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
                 <label style={{ fontSize: 13, fontWeight: 700, color: '#374151', display: 'block', marginBottom: 6 }}>تأكيد كلمة المرور *</label>
                 <input type="password" value={form.confirm} onChange={e => upd('confirm', e.target.value)}
                   onFocus={() => setFocused('confirm')} onBlur={() => setFocused('')}
-                  placeholder="••••••••" style={inp('confirm')} onKeyDown={e => e.key === 'Enter' && doRegister()}/>
+                  placeholder="••••••••" style={inp('confirm')}/>
                 {form.confirm && form.confirm !== form.password && (
                   <div style={{ fontSize: 12, color: '#ef4444', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
                     <span>⚠</span> كلمتا المرور غير متطابقتين
@@ -243,13 +245,14 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
 
           {/* Submit */}
           <div style={{ padding: '20px 28px 10px' }}>
-            <button onClick={mode === 'login' ? doLogin : doRegister} disabled={loading}
+            <button type="submit" disabled={loading}
               style={{ width: '100%', padding: '14px', borderRadius: 10, border: 'none', background: loading ? '#94a3b8' : 'linear-gradient(135deg, #08a6cb 0%, #0b8aaa 100%)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: loading ? 'not-allowed' : 'pointer', fontFamily: "'Cairo',sans-serif", boxShadow: loading ? 'none' : '0 6px 20px rgba(8,166,203,0.38)', transition: 'all 0.2s', opacity: loading ? 0.8 : 1 }}
               onMouseEnter={e => { if (!loading) { e.currentTarget.style.background = 'linear-gradient(135deg, #158fa6 0%, #0a7a94 100%)'; e.currentTarget.style.transform = 'translateY(-1px)'; } }}
               onMouseLeave={e => { if (!loading) { e.currentTarget.style.background = 'linear-gradient(135deg, #08a6cb 0%, #0b8aaa 100%)'; e.currentTarget.style.transform = ''; } }}>
               {loading ? '⏳ جاري التحقق...' : mode === 'login' ? '← تسجيل الدخول' : '← إنشاء حساب جديد'}
             </button>
           </div>
+          </form>
 
           {/* Divider */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '4px 28px 14px' }}>
