@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Top Quality Supermarket</string>
+    <string name="title_activity_main">Top Quality Supermarket</string>
+    <string name="package_name">com.topqualitysupermarket.app</string>
+    <string name="custom_url_scheme">com.topqualitysupermarket.app</string>
+</resources>

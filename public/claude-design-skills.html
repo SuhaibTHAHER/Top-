@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude UI Design Skills Playbook</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e0e0e;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:56px 20px 80px}
+
+/* HERO */
+.badge{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#ff6a00;background:rgba(255,106,0,.1);border:1px solid rgba(255,106,0,.22);padding:4px 12px;border-radius:100px;margin-bottom:18px}
+h1{font-size:clamp(28px,6vw,50px);font-weight:700;line-height:1.08;letter-spacing:-.03em;margin-bottom:14px}
+h1 em{font-style:normal;color:#ff6a00}
+.hero p{font-size:15px;color:rgba(255,255,255,.6);max-width:520px;margin-bottom:32px;line-height:1.6}
+.stats{display:flex;gap:36px;flex-wrap:wrap;margin-bottom:48px}
+.stat-v{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.stat-l{font-size:11px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em}
+hr{border:none;border-top:1px solid rgba(255,255,255,.07);margin:40px 0}
+
+/* SECTION LABEL */
+.sec-lbl{font-size:11px;font-weight:600;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:18px}
+
+/* SKILL CARDS */
+.skills{display:grid;gap:10px;margin-bottom:52px}
+.card{background:#161616;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:22px;transition:border-color .15s}
+.card:hover{border-color:rgba(255,106,0,.3)}
+.card-top{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.cn{font-size:11px;font-weight:600;color:rgba(255,255,255,.2);min-width:20px;padding-top:3px;flex-shrink:0}
+.card-info h3{font-size:15px;font-weight:600;color:#fff;letter-spacing:-.01em;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card-info p{font-size:13px;color:rgba(255,255,255,.5);line-height:1.5}
+.use-for{display:inline-block;font-size:10px;font-weight:700;color:#ff6a00;background:rgba(255,106,0,.1);border:1px solid rgba(255,106,0,.2);padding:2px 9px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+
+/* COPY BLOCK */
+.cp-block{background:#0c0c0c;border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.cp-lbl{font-size:10px;font-weight:700;color:rgba(255,255,255,.28);text-transform:uppercase;letter-spacing:.09em;margin-bottom:6px}
+.cp-row{display:flex;align-items:flex-start;gap:10px}
+.cp-row code{font-family:'SF Mono','Fira Code',monospace;font-size:12px;color:#e0e0e0;flex:1;line-height:1.55;word-break:break-word}
+.cp-row code span.cmd{color:#ff6a00;font-weight:700}
+.cbtn{background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.22);color:#ff6a00;font-size:11px;font-weight:700;font-family:inherit;padding:5px 13px;border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.cbtn:hover{background:rgba(255,106,0,.24)}
+.cbtn.ok{color:#4ade80;background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.24)}
+
+.try-block{background:rgba(255,106,0,.04);border-left:2px solid rgba(255,106,0,.35);padding:10px 13px;border-radius:0 8px 8px 0;margin-bottom:12px}
+.try-lbl{font-size:10px;font-weight:700;color:rgba(255,106,0,.65);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.try-block p{font-size:13px;color:#fff;opacity:.82;font-style:italic;line-height:1.5}
+
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{font-size:11px;color:rgba(255,255,255,.5);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);padding:3px 10px;border-radius:100px}
+.pill::before{content:'✓ ';color:#4ade80;font-weight:700}
+
+/* WORKFLOW */
+.wf-box{background:#161616;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:26px 24px;margin-bottom:48px}
+.wf-box h2{font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+.wf-sub{font-size:13px;color:rgba(255,255,255,.4);margin-bottom:20px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.step:last-child{border-bottom:none}
+.sn{width:26px;height:26px;border-radius:7px;background:rgba(255,106,0,.1);border:1px solid rgba(255,106,0,.2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#ff6a00;flex-shrink:0}
+.sb strong{display:block;font-size:14px;font-weight:600;margin-bottom:1px}
+.sb span{font-size:12px;color:rgba(255,255,255,.42)}
+
+/* MISTAKES */
+.mistakes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:52px}
+@media(max-width:480px){.mistakes{grid-template-columns:1fr}}
+.mistake{display:flex;align-items:flex-start;gap:8px;background:#161616;border:1px solid rgba(255,80,80,.1);border-radius:10px;padding:13px 14px;font-size:13px;color:rgba(255,255,255,.7)}
+.mistake .x{color:rgba(255,80,80,.65);font-weight:700;flex-shrink:0}
+
+/* FOUNDERS */
+.founders-section{background:linear-gradient(135deg,#0d2318,#081a10);border:1px solid rgba(74,197,120,.2);border-radius:18px;padding:36px 32px;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;position:relative;overflow:hidden}
+.founders-section::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;background:radial-gradient(circle,rgba(74,197,120,.08) 0%,transparent 70%);pointer-events:none}
+@media(max-width:560px){.founders-section{grid-template-columns:1fr}}
+.f-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#4ac578;background:rgba(74,197,120,.12);border:1px solid rgba(74,197,120,.22);padding:4px 12px;border-radius:100px;margin-bottom:16px}
+.founders-section h2{font-size:clamp(20px,3.5vw,26px);font-weight:700;letter-spacing:-.025em;line-height:1.18;margin-bottom:8px}
+.founders-section h2 span{color:#4ac578}
+.founders-section p{font-size:14px;color:rgba(255,255,255,.6);max-width:420px;margin-bottom:20px;line-height:1.55}
+.f-tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.f-tag{font-size:12px;color:rgba(255,255,255,.75);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);padding:5px 12px;border-radius:100px}
+.btn-f{display:inline-flex;align-items:center;gap:6px;background:#4ac578;color:#000;font-size:14px;font-weight:700;padding:13px 24px;border-radius:10px;text-decoration:none;transition:all .15s;cursor:pointer;border:none;font-family:inherit;white-space:nowrap}
+.btn-f:hover{background:#5dd98a;transform:translateY(-1px)}
+.f-join{font-size:13px;color:rgba(255,255,255,.4);margin-left:4px}
+.f-stats{display:flex;flex-direction:column;gap:10px}
+.fstat{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px 20px;text-align:center;min-width:120px}
+.fstat-v{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-bottom:4px}
+.fstat-l{font-size:12px;color:rgba(255,255,255,.45)}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:#4ade80;color:#000;font-size:12px;font-weight:700;padding:8px 20px;border-radius:100px;opacity:0;transition:all .2s;pointer-events:none;z-index:999;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:600px){.founders-section{padding:22px 18px}.stats{gap:22px}}
+</style>
+</head>
+<body>
+<div id="toast">✓ Copied to clipboard</div>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="badge">2026 Edition</div>
+  <h1>Claude <em>UI Design Skills</em><br>Playbook</h1>
+  <p>9 hidden Claude UI/UX skills that instantly make your apps look clean, premium, and startup-level — even if you're not a designer.</p>
+  <div class="stats">
+    <div><div class="stat-v">9</div><div class="stat-l">Skills</div></div>
+    <div><div class="stat-v">10x</div><div class="stat-l">Better UI</div></div>
+    <div><div class="stat-v">0</div><div class="stat-l">Design Degree Needed</div></div>
+  </div>
+
+  <hr>
+
+  <!-- COPY-PASTE PROMPTS -->
+  <p class="sec-lbl">Copy-Paste Claude UI Prompts</p>
+  <div class="skills">
+
+    <!-- 01 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">01</span>
+        <div class="card-info">
+          <h3>Awesome Design MD <span class="use-for">Premium SaaS UI</span></h3>
+          <p>Pixel-accurate components using real tokens — not a vague imitation.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/awesome-design-md</span> "build a pricing page like Stripe" and get pixel-accurate components using real tokens, not a vague imitation.</code>
+          <button class="cbtn" data-text='/awesome-design-md "build a pricing page like Stripe" and get pixel-accurate components using real tokens, not a vague imitation.'>Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/awesome-design-md "Design a premium SaaS dashboard for an AI startup with modern spacing, clean hierarchy, Stripe-level UI, and startup-quality components."</p>
+      </div>
+      <div class="pills"><span class="pill">Pixel-perfect UI</span><span class="pill">Better spacing</span><span class="pill">Premium look</span></div>
+    </div>
+
+    <!-- 02 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">02</span>
+        <div class="card-info">
+          <h3>UX UI Mastery <span class="use-for">Better UX & Onboarding</span></h3>
+          <p>Senior designer, accessibility auditor, and frontend dev all in one output.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/design-mastery</span> "build a SaaS onboarding flow" and get a senior designer, accessibility auditor, and frontend developer all working on the same component.</code>
+          <button class="cbtn" data-text='/design-mastery "build a SaaS onboarding flow" and get a senior designer, accessibility auditor, and frontend developer all working on the same component.'>Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/design-mastery "Audit my SaaS onboarding flow and redesign it for better conversion, accessibility, and user experience."</p>
+      </div>
+      <div class="pills"><span class="pill">Better UX</span><span class="pill">Accessibility</span><span class="pill">Cleaner flows</span></div>
+    </div>
+
+    <!-- 03 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">03</span>
+        <div class="card-info">
+          <h3>Mobile App UI Design <span class="use-for">Better Mobile Apps</span></h3>
+          <p>Industry-specific patterns, correct spacing grid, and emotional design in one output.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/mobile-app-ui-design</span> "fintech app dark theme" and get industry-specific patterns, correct spacing grid, and emotional design principles in one output.</code>
+          <button class="cbtn" data-text='/mobile-app-ui-design "fintech app dark theme" and get industry-specific patterns, correct spacing grid, and emotional design principles in one output.'>Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/mobile-app-ui-design "Design a modern AI productivity app inspired by Airbnb and Spotify with premium onboarding and smooth mobile UX."</p>
+      </div>
+      <div class="pills"><span class="pill">Better mobile UI</span><span class="pill">Correct spacing</span><span class="pill">Premium app feel</span></div>
+    </div>
+
+    <!-- 04 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">04</span>
+        <div class="card-info">
+          <h3>Libre UI UX <span class="use-for">UX Psychology & Checkout</span></h3>
+          <p>Cognitive psychology, accessibility, and platform-native components applied automatically.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/ux-ui-mastery</span> "design a checkout flow" and get cognitive psychology, accessibility, and platform-native components applied automatically.</code>
+          <button class="cbtn" data-text='/ux-ui-mastery "design a checkout flow" and get cognitive psychology, accessibility, and platform-native components applied automatically.'>Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/ux-ui-mastery "Redesign my SaaS checkout flow to improve conversion, trust, and reduce drop-off."</p>
+      </div>
+      <div class="pills"><span class="pill">Better conversion</span><span class="pill">Cleaner checkout</span><span class="pill">UX psychology</span></div>
+    </div>
+
+    <!-- 05 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">05</span>
+        <div class="card-info">
+          <h3>Design System Extractor <span class="use-for">Copy Any UI Style</span></h3>
+          <p>Get exact colors, type scale, and spacing rules from any screenshot immediately.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/design-system-extractor</span> "extract tokens from this Notion screenshot" and get exact colors, type scale, and spacing rules immediately.</code>
+          <button class="cbtn" data-text='/design-system-extractor "extract tokens from this Notion screenshot" and get exact colors, type scale, and spacing rules immediately.'>Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/design-system-extractor "Extract the exact design system from this Stripe screenshot and recreate the spacing, typography, and color system."</p>
+      </div>
+      <div class="pills"><span class="pill">Exact colors</span><span class="pill">Typography system</span><span class="pill">Consistent spacing</span></div>
+    </div>
+
+    <!-- 06 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">06</span>
+        <div class="card-info">
+          <h3>UI/UX Pro Max <span class="use-for">App Audits</span></h3>
+          <p>Audit any app and get the top UX issues with instant actionable fixes.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/UI/UX Pro Max</span>
+Audit this app: [link]
+Give top 5 UX issues + quick fixes.</code>
+          <button class="cbtn" data-text="/UI/UX Pro Max
+Audit this app: [link]
+Give top 5 UX issues + quick fixes.">Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/UI/UX Pro Max — Audit this SaaS dashboard and show me the top UX mistakes hurting conversions with fixes.</p>
+      </div>
+      <div class="pills"><span class="pill">UX fixes</span><span class="pill">Better usability</span><span class="pill">Faster improvements</span></div>
+    </div>
+
+    <!-- 07 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">07</span>
+        <div class="card-info">
+          <h3>Vercel Web Design Guidelines <span class="use-for">Landing Pages</span></h3>
+          <p>Better SaaS landing pages with high-converting sections and headline ideas.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/Vercel Web Design Guidelines</span>
+Create a landing page for [product]
+Give sections + headline ideas.</code>
+          <button class="cbtn" data-text="/Vercel Web Design Guidelines
+Create a landing page for [product]
+Give sections + headline ideas.">Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/Vercel Web Design Guidelines — Create a premium landing page for my AI SaaS with modern Vercel-style UI and high-converting copy.</p>
+      </div>
+      <div class="pills"><span class="pill">Better landing pages</span><span class="pill">Cleaner sections</span><span class="pill">Strong headlines</span></div>
+    </div>
+
+    <!-- 08 -->
+    <div class="card">
+      <div class="card-top">
+        <span class="cn">08</span>
+        <div class="card-info">
+          <h3>Vercel React Best Practices <span class="use-for">React + Tailwind Code</span></h3>
+          <p>Convert any UI into clean, reusable React + Tailwind production-grade components.</p>
+        </div>
+      </div>
+      <div class="cp-block">
+        <div class="cp-lbl">Prompt</div>
+        <div class="cp-row">
+          <code><span class="cmd">/Vercel React Best Practices</span>
+Convert this UI into React + Tailwind.
+Make it clean and reusable.</code>
+          <button class="cbtn" data-text="/Vercel React Best Practices
+Convert this UI into React + Tailwind.
+Make it clean and reusable.">Copy</button>
+        </div>
+      </div>
+      <div class="try-block">
+        <div class="try-lbl">Try This Instead</div>
+        <p>/Vercel React Best Practices — Convert this Figma UI into reusable React + Tailwind components using production-grade code structure.</p>
+      </div>
+      <div class="pills"><span class="pill">Clean code</span><span class="pill">Reusable components</span><span class="pill">Faster dev workflow</span></div>
+    </div>
+
+  </div>
+
+  <!-- WORKFLOW -->
+  <p class="sec-lbl">Winning Claude UI Workflow</p>
+  <div class="wf-box">
+    <h2>Use skills in this exact order</h2>
+    <p class="wf-sub">Best sequence for startup-level UI on every project.</p>
+    <div class="step"><div class="sn">1</div><div class="sb"><strong>Awesome Design MD</strong><span>Build your base UI with premium tokens and Stripe-level components</span></div></div>
+    <div class="step"><div class="sn">2</div><div class="sb"><strong>UX UI Mastery</strong><span>Audit UX, fix accessibility, clean up onboarding flows</span></div></div>
+    <div class="step"><div class="sn">3</div><div class="sb"><strong>Design System Extractor</strong><span>Extract spacing, fonts, and colors from your reference UI</span></div></div>
+    <div class="step"><div class="sn">4</div><div class="sb"><strong>Mobile App UI Design</strong><span>Apply Airbnb / Spotify-style mobile patterns if needed</span></div></div>
+    <div class="step"><div class="sn">5</div><div class="sb"><strong>Libre UI UX</strong><span>Redesign checkout and conversion flows with UX psychology</span></div></div>
+    <div class="step"><div class="sn">6</div><div class="sb"><strong>UI/UX Pro Max</strong><span>Final audit — catch the top 5 UX issues before launch</span></div></div>
+    <div class="step"><div class="sn">7</div><div class="sb"><strong>Vercel Web Design Guidelines</strong><span>Polish landing pages with high-converting sections</span></div></div>
+    <div class="step"><div class="sn">8</div><div class="sb"><strong>Vercel React Best Practices</strong><span>Convert everything into clean React + Tailwind components</span></div></div>
+    <div class="step"><div class="sn">9</div><div class="sb"><strong>Ship it</strong><span>Your app now looks startup-level — even without a design team</span></div></div>
+  </div>
+
+  <!-- MISTAKES -->
+  <p class="sec-lbl">Mistakes to Avoid</p>
+  <div class="mistakes">
+    <div class="mistake"><span class="x">&times;</span> Skipping design — going straight to code</div>
+    <div class="mistake"><span class="x">&times;</span> Using random colors with no system</div>
+    <div class="mistake"><span class="x">&times;</span> Ignoring mobile UX patterns entirely</div>
+    <div class="mistake"><span class="x">&times;</span> Inconsistent spacing across components</div>
+    <div class="mistake"><span class="x">&times;</span> No accessibility audit before shipping</div>
+    <div class="mistake"><span class="x">&times;</span> Building landing pages without UX copy</div>
+  </div>
+
+</div>
+
+<script>
+document.querySelectorAll('.cbtn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const text = btn.getAttribute('data-text');
+    const copy = t => {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText='position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try{document.execCommand('copy')}catch(e){}
+      document.body.removeChild(ta);
+    };
+    navigator.clipboard?.writeText(text).catch(()=>copy(text)) || copy(text);
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!'; btn.classList.add('ok');
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(()=>{ btn.textContent=orig; btn.classList.remove('ok'); t.classList.remove('show'); }, 2000);
+  });
+});
+</script>
+</body>
+</html>
