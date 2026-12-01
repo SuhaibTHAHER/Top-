@@ -215,7 +215,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
                   onFocus={() => setFocused('pass')} onBlur={() => setFocused('')}
                   placeholder="••••••••" style={inp('pass', { paddingLeft: 44 })}
                   />
-                <button onClick={() => setShowPass(v => !v)} aria-label={showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                <button type="button" onClick={() => setShowPass(v => !v)} aria-label={showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                   style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1 }}>
                   {showPass ? <EyeOffIcon size={18} color="#94a3b8"/> : <EyeIcon size={18} color="#94a3b8"/>}
                 </button>
